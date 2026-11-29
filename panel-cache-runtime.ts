@@ -5,6 +5,7 @@ import type { createProfileHoyoClient } from "@lotus-yunzai/hoyo-client";
 import { createRoleJsonArchive, type AcquireRoleArchiveLock } from "@lotus-yunzai/storage";
 import { createZzzOfficialGroupPanels } from "./panel-rank-official.ts";
 import { panelObject } from "./panel-detail.ts";
+import { recordPanelRefresh } from "../../lib/panel-cache-notifications.ts";
 
 export function createZzzPanelCacheRefresh(profiles: ReturnType<typeof createProfileStore>,
   client: ReturnType<typeof createProfileHoyoClient>, lock: AcquireRoleArchiveLock, signal: AbortSignal,
@@ -32,6 +33,7 @@ export function createZzzPanelCacheRefresh(profiles: ReturnType<typeof createPro
           const attempted = Number(before.attemptedAt) || 0;
           if ((success && now() - success < 3_600_000) || (attempted && now() - attempted < 900_000)) {
             counts.skipped++;
+            recordPanelRefresh(identity.qq, entry.profileId, "skipped");
             continue;
           }
           let refreshedAt = success;
@@ -39,10 +41,12 @@ export function createZzzPanelCacheRefresh(profiles: ReturnType<typeof createPro
             await source.read(entry, signal, async () => { signal.throwIfAborted(); }, undefined);
             refreshedAt = now();
             counts.refreshed++;
+            recordPanelRefresh(identity.qq, entry.profileId, "refreshed");
           } catch (error) {
             if (signal.aborted) break;
-            if (isCaptchaResourceBusy(error)) { counts.busy++; continue; }
+            if (isCaptchaResourceBusy(error)) { counts.busy++; recordPanelRefresh(identity.qq, entry.profileId, "busy"); continue; }
             counts.failed++;
+            recordPanelRefresh(identity.qq, entry.profileId, "failed");
           }
           await state.update(identity, async () => { signal.throwIfAborted(); }, () => ({
             document: { attemptedAt: now(), refreshedAt }, result: undefined,
