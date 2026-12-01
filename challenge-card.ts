@@ -112,7 +112,7 @@ export class ZzzInlineImageLimitError extends Error {
 
 export async function renderZzzBattlePng(width: number, height: number, draw: (context: Context) => void,
   scale: 2 | 4, inlineImageByteLimit?: number,
-  { allowHalfScale = false, mode = "gpu" }: { allowHalfScale?: boolean; mode?: Parameters<typeof renderPng>[3] } = {}) {
+  { allowHalfScale = false, mode = "auto" }: { allowHalfScale?: boolean; mode?: Parameters<typeof renderPng>[3] } = {}) {
   const standard = nativeImageRasterScale() === 4;
   function render(density: 2 | 4) {
     return renderPng(width * density, height * density, context => {

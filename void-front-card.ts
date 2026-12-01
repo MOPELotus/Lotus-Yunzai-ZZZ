@@ -257,7 +257,7 @@ function drawBoss(context: Context, image: Image, layoutY: number, layoutHeight:
   const w = Math.min(375, layoutHeight * image.width / image.height);
   const pixelScale = context.getTransform().a;
   const layer = new Canvas(Math.ceil(w * pixelScale), Math.ceil(layoutHeight * pixelScale));
-  layer.gpu = true;
+  layer.gpu = context.canvas.gpu;
   const mask = layer.getContext("2d");
   mask.scale(pixelScale, pixelScale);
   contain(mask, image, 0, 0, w, layoutHeight);

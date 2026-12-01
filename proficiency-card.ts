@@ -218,7 +218,7 @@ export async function renderZzzProficiency(model: Proficiency, role: GameRole, o
   const image = await renderPng(width * 4, height * 4, context => {
     context.scale(4, 4);
     draw(context);
-  }, "gpu", { allowHalfScale: standard });
+  }, "auto", { allowHalfScale: standard });
   const limit = options.inlineImageByteLimit;
   if (limit === undefined || image.png.byteLength <= limit) return image;
   if (standard && !image.reducedScaleReason) {
@@ -226,7 +226,7 @@ export async function renderZzzProficiency(model: Proficiency, role: GameRole, o
     const reduced = await renderPng(width * 2, height * 2, context => {
       context.scale(2, 2);
       draw(context);
-    }, "gpu");
+    }, "auto");
     if (reduced.png.byteLength <= limit) return reduced;
   }
   throw new ImageSizeLimitError($t("proficiency-card.text_b100340b6a"));
