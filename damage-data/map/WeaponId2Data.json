@@ -151,6 +151,10 @@
     "Name": "烛光诡计",
     "Profession": 7
   },
+  "13024": {
+    "Name": "满分观众",
+    "Profession": 4
+  },
   "13101": {
     "Name": "德玛拉电池Ⅱ型",
     "Profession": 2
@@ -420,11 +424,15 @@
     "Profession": 3
   },
   "14165": {
-    "Name": "(Test1)卡芙卡测试音擎",
+    "Name": "蛛蜕遗歌",
     "Profession": 3
   },
   "14166": {
-    "Name": "知更鸟专属音擎",
+    "Name": "星韵流彩",
     "Profession": 5
+  },
+  "14167": {
+    "Name": "沧心遗珠 ",
+    "Profession": 4
   }
 }

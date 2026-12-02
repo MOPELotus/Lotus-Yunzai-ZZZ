@@ -73,14 +73,14 @@ const supported: Readonly<Partial<Record<number, VerifiedCharacter>>> = {
 const maps = {
   AnomalyData: "3cef28fbf7ab8374423c95322275ed431bf9c2b098e778689732e6d942a6f31a",
   Property2Name: "e64ceb9fa44330cf82dc579e54e97e46cb67c54ed8b6daaf6785e43b5336dd3f",
-  WeaponId2Data: "48c194cc8fb519a12e795a72cbd695392d109240fb760362a6b62e39d1826389",
-  SuitData: "1f929b2dc0684ea22e95186771ae5d75456d5e7b4376da114c27e67a763129fd",
+  WeaponId2Data: "2070dbd5a4588c7837357bb1f14dfa62703514136975a144e681b47448233667",
+  SuitData: "0302baf776a7def80994a6abf7d5c3f5b35817ba183f209cc800ba2f39590f5f",
 } as const;
 const bundledDirectory = fileURLToPath(new URL("./damage-data/", import.meta.url));
 // The bundled gear maps keep only the fields consumed by adapt().
 const bundledMaps = {
   ...maps,
-  WeaponId2Data: "fdf34fa726e9f4d6052e4d3d68a887b3f866538ff52cd068f3091cec3f89cd63",
+  WeaponId2Data: "db24b698f32132a85416de44b15d599e0bd472b763f276c6af0b1010246b748c",
   SuitData: "23e353c90cedb3867f3f64650fb7cf95ce409194cfdf406e53e1391384ccd857",
 } as const;
 const elements = [31503, 31603, 31703, 31803, 32303, 31903] as const;
