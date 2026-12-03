@@ -33,7 +33,7 @@ async function originalFont(root: string | undefined) {
     const path = await realpath(join(directory, "font/yuan.ttf"));
     if (!path.startsWith(directory + sep)) return;
     const info = await stat(path);
-    if (info.isFile() && info.size <= 16 * 1024 * 1024) FontLibrary.use("LotusZzzInventory", [path]);
+    if (info.isFile() && info.size <= 16 * 1024 * 1024) FontLibrary.load("LotusZzzInventory", [path]);
   } catch { /* The rest of the card is usable without the operator-local font. */ }
 }
 

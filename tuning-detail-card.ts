@@ -61,7 +61,7 @@ async function loadTheme(root: string) {
   const originalFont = await themePath(root, "common/fonts/inpinhongmengti.ttf");
   if (!originalFont) throw new Error($t("tuning-detail-card.text_709e582f33"));
   try {
-    FontLibrary.use("LotusZzzHongmeng", [originalFont]);
+    FontLibrary.load("LotusZzzHongmeng", [originalFont]);
   } catch {
     throw new Error($t("tuning-detail-card.text_709e582f33"));
   }

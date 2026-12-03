@@ -130,7 +130,7 @@ export async function openZzzCardTheme(options: ZzzCardOptions) {
   const root = await realpath(options.legacyResources || zzzResourceDirectory()).catch(() => undefined);
   const originalFont = await localPath(root, "common/fonts/inpinhongmengti.ttf");
   if (originalFont) {
-    try { FontLibrary.use("LotusZzzRecordHongmeng", [originalFont]); } catch { /* Use a system font if the old font cannot be loaded. */ }
+    try { FontLibrary.load("LotusZzzRecordHongmeng", [originalFont]); } catch { /* Use a system font if the old font cannot be loaded. */ }
   }
   return (path: string) => artwork(localArtwork(root, path));
 }

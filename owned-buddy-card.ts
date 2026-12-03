@@ -32,7 +32,7 @@ export async function renderZzzOwnedBuddyCard(roster: ZzzOwnedBuddyRoster, {
   const resourceRoot = await realpath(resourceDirectory).catch(() => undefined);
   const fontPath = resourceRoot && await realpath(join(resourceRoot, "font/tttgbnumber.ttf")).catch(() => undefined);
   if (fontPath && fontPath.startsWith(resourceRoot + sep)) {
-    try { FontLibrary.use("LotusZzzBuddyNumbers", [fontPath]); } catch { /* Use the system fallback. */ }
+    try { FontLibrary.load("LotusZzzBuddyNumbers", [fontPath]); } catch { /* Use the system fallback. */ }
   }
   const local = (path: string) => artwork(readZzzCardLocalArtwork(resourceRoot, path));
   const [rankS, rankA, fill] = await Promise.all(["S.png", "A.png", "fill.png"].map(name => local(`ZZZero/img/other/${name}`)));
