@@ -60,8 +60,13 @@ async function loadProficiencyArt(model: Proficiency, options: Options) {
             `images/role_general/IconRoleGeneral${sprite}.png`, `images/nanoka/role_general/IconRoleGeneral${sprite}.webp`] : []),
           `images/square_avatar/role_square_avatar_${avatar.id}.png`,
         ])
-          .then(async cached => cached ?? (await options.atlasPortrait?.(avatar.id, true, true))?.image ??
-            await official(avatar.role_square_url)),
+          .then(async cached => {
+            if (cached) return cached;
+            const square = await official(avatar.role_square_url);
+            if (square) return square;
+            const atlas = (await options.atlasPortrait?.(avatar.id, true, true))?.image;
+            return atlas && atlas.width >= atlas.height * 0.75 ? atlas : undefined;
+          }),
         weapon ? loadPanelWeaponImage(local, weapons[weapon.id], panelObject(avatar.weapon).icon, options.signal) : undefined,
       ]);
       return { portrait, weapon: icon };

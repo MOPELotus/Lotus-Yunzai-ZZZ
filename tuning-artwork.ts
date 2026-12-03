@@ -1,4 +1,5 @@
 import { constants } from "node:fs";
+import { builtinResourceDirectory } from "../../lib/builtin-resources.ts";
 import { withoutReadRetries, withReadRetries } from "@lotus-yunzai/http";
 import { open, realpath } from "node:fs/promises";
 import { basename, dirname, join, sep } from "node:path";
@@ -149,6 +150,17 @@ function createArtwork<T extends ArtRecord>({
     return key;
   }
 
+  let partners: Promise<Record<string, { sprite_id?: unknown }>> | undefined;
+  async function characterHead(itemId: string) {
+    if (!/^[1-9]\d{2,6}$/u.test(itemId)) return;
+    const root = builtinResourceDirectory("games/zzz");
+    const mapping = await (partners ??= Bun.file(join(root, "map/PartnerId2Data.json")).json().catch(() => ({})));
+    const sprite = mapping[itemId]?.sprite_id;
+    if (typeof sprite !== "string" || !/^[A-Za-z0-9_&]{1,80}$/u.test(sprite)) return;
+    return Bun.file(join(root, "images/role_general", `IconRoleGeneral${sprite}.webp`)).arrayBuffer()
+      .then(bytes => Buffer.from(bytes), () => undefined);
+  }
+
   async function localArtwork(entry: AtlasEntry, kind: Kind) {
     const art = kind === "character" ? (await catalog.roleDetails(entry))?.overview.icon
       : kind === "equipment" ? (await catalog.weaponDetails(entry))?.artwork
@@ -163,6 +175,18 @@ function createArtwork<T extends ArtRecord>({
     const source = sources.get(key);
     if (!source) return;
     const { record, kind, official } = source;
+    if (kind === "character") {
+      const cached = await characterHead(record.itemId);
+      if (cached) return cached;
+      const square = /^[1-9]\d{2,6}$/u.test(record.itemId) && officialIcon(
+        `https://act-webstatic.mihoyo.com/game_record/zzzv2/role_square_avatar/role_square_avatar_${record.itemId}.png`);
+      if (square) {
+        const image = await fetchArtwork(square, transport, signal);
+        if (image) return image;
+      }
+      // Character catalog icons may be full-body artwork; never center-crop them as a head.
+      return;
+    }
     if (official) {
       const image = await fetchArtwork(official, transport, signal);
       if (image) return image;
