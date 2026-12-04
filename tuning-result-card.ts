@@ -35,12 +35,12 @@ export function renderZzzTuningResult(
   const lead = $t("tuning-result-card.text_e747eddef9", { "qq": qq, "profileId": profileId, "uid": uid });
   const contents = pools.length ? pools.map(({ name, totalDraws, total, added, pity }) =>
     $t("tuning-result-card.text_dc7677bc1d", { "name": name, "totalDraws": totalDraws, "total": total, "added": added, "value5": pity ?? "—" })) : [$t("tuning-result-card.text_be8582ff79")];
-  return renderStatusCard(title, lead, contents, new Date(stats.updatedAt), options);
+  return renderStatusCard(title, lead, contents, new Date(stats.updatedAt), { ...options, brandGame: "绝区零" });
 }
 
 export function renderZzzTuningFailure(
   { qq, profileId, reason = "request-failed", at = new Date() }: TuningCardFailure, options?: StatusCardOptions,
 ) {
   const lead = $t("tuning-result-card.text_7a351db5c1", { "qq": qq, "profileId": profileId, "value3": failureMessages[reason] });
-  return renderStatusCard(title, lead, [], at, options);
+  return renderStatusCard(title, lead, [], at, { ...options, brandGame: "绝区零" });
 }

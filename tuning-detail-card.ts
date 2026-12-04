@@ -335,7 +335,7 @@ export async function renderZzzTuningDetail(
       top = next + layouts[index]!;
     }
     text(ctx, zzzCardFooter, width / 2, top + 11, 16.8, white, "center");
-  }, mode, { allowHalfScale: false });
+  }, mode, { brandGame: "绝区零", renderScale: density, allowHalfScale: false });
   const image = await render(zoom);
   if (inlineImageByteLimit !== undefined && image.png.byteLength > inlineImageByteLimit) throw inlineLimit;
   return image;
