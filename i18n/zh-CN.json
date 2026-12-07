@@ -263,6 +263,10 @@
     "group-rank": {
       "description": "绝区零群聊角色面板排名查询、最强角色展示与榜单可见性管理",
       "source": "plugins/zzz/panel-rank.ts"
+    },
+    "note": {
+      "description": "绝区零每日便笺：基于 ZZZure/ZZZ-Plugin 模板在原生 Skia 中实现玩家信息、电池电量与恢复进度条及每日状态列表，沿用宿主数据与权限并保留纯文字回退。",
+      "source": "plugins/zzz/daily-note-card.ts"
     }
   },
   "messages": {
@@ -1382,7 +1386,10 @@
     "zenkov-card.text_fd0694b6d0": "撤离结果未知",
     "card-theme.text_0ddf78c06d": "Lotus-Yunzai · 绝区零",
     "group-rank.refreshing": "正在读取本群 {count} 个 UID 的绝区零面板缓存...",
-    "index.gacha_pool_help": "%抽卡记录 / %全部记录：查看全部卡池；%角色记录 / %武器记录 / %音擎记录 / %常驻记录 / %邦布记录：查看对应单个卡池；%角色回响记录 / %音擎回响记录 / %武器回响记录：查看对应回响卡池。后缀加数字可指定档案。"
+    "index.gacha_pool_help": "%抽卡记录 / %全部记录：查看全部卡池；%角色记录 / %武器记录 / %音擎记录 / %常驻记录 / %邦布记录：查看对应单个卡池；%角色回响记录 / %音擎回响记录 / %武器回响记录：查看对应回响卡池。后缀加数字可指定档案。",
+    "note.stamina": "电池电量",
+    "note.daily": "每日情况",
+    "note.remaining": "剩余"
   },
   "parameters": {
     "challenge-rank-card.text_85b772fa7e": {

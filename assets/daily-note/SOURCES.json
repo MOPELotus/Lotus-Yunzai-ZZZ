@@ -1,0 +1,51 @@
+{
+  "repository": "https://github.com/ZZZure/ZZZ-Plugin",
+  "revision": "c2acc9d9a8b63cf4130c003aab56ee0175939047",
+  "files": [
+    {
+      "file": "SuitBg.png",
+      "sha256": "1b189df00b58952f0d34c5fd2df1b012ef529bd5538242ead0eaa8dd31500596",
+      "originPath": "resources/common/images/SuitBg.png"
+    },
+    {
+      "file": "PetSelectBG.png",
+      "sha256": "3f5d73777e55111827d12bc4846cdb4b8c5b6666795b801daeb9f3e8d26a2a18",
+      "originPath": "resources/note/images/PetSelectBG.png"
+    },
+    {
+      "file": "batteryBg.png",
+      "sha256": "8b032ca64366a1fe73dfd98d631529e392924b5187f1357b60c10ea73e6373d1",
+      "originPath": "resources/note/images/batteryBg.png"
+    },
+    {
+      "file": "IconStamina.png",
+      "sha256": "e5a488ae0ec219bba355af4733c9c0a78ed306d879295cdfd52d53d1b2efbe5e",
+      "originPath": "resources/note/images/IconStamina.png"
+    },
+    {
+      "file": "ActivityGeneralBtnBg02.png",
+      "sha256": "008cd8dbcc6a829fd00a9f0c58e9f689b21176cd1624b7ec8c96ae0d1539b980",
+      "originPath": "resources/note/images/ActivityGeneralBtnBg02.png"
+    },
+    {
+      "file": "BgFrame.png",
+      "sha256": "0d768e29d5f8a51a434f2ba7a3883909a2f8830c0bcd6f8efe77c92fc978315a",
+      "originPath": "resources/note/images/BgFrame.png"
+    },
+    {
+      "file": "no.png",
+      "sha256": "5516754d9a699f61faa600539edba071f0be5f9f638818101df488077555a90a",
+      "originPath": "resources/note/images/no.png"
+    },
+    {
+      "file": "yes.png",
+      "sha256": "2501730503e63f5f59c7d86b94dcfd4d7afbd11c094d6da7eca0373d639d9ce4",
+      "originPath": "resources/note/images/yes.png"
+    },
+    {
+      "file": "bg.jpg",
+      "sha256": "25a877d12a5114a540e11438181732bf5a6717f7c31d2e36e9675c45f10db68c",
+      "originPath": "resources/common/images/bg.jpg"
+    }
+  ]
+}

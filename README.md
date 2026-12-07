@@ -96,3 +96,5 @@
 版式参照 [thisee/xhh 固定旧母带模板](https://github.com/thisee/xhh/tree/f898ce6d08ee7a09bede98ef6e9f493d770560d0/resources/zzz_md)。部署者可设置 `LOTUS_ZZZ_INVENTORY_THEME_DIR` 指向已有的旧素材根，其内含 `zzz_md/imgs/` 和可选的 `font/yuan.ttf`，默认读取主仓 `resources/builtin/games/zzz-inventory/` 内置固定模板、图片和字体。
 
 同步自 ZZZ 原上游（f02b7727f43cc851affbbd920547c27e63cc0399），新增塞西莉亚（1671）及音擎（13024/14167）基础数据、既有角色/套装映射与别名，更新内置完整映射数据表、Enka 转换精简表和既有伤害适配表摘要（仅提供新角色基础数据支持，未新增伤害计算公式）。已内置当前可取的塞西莉亚立绘，两件新音擎图标在 Nanoka/Hakush 仍为 404 暂缺。
+
+- 绝区零每日便笺：基于 ZZZure/ZZZ-Plugin 模板在原生 Skia 中实现玩家信息、电池电量与恢复进度条及每日状态列表，沿用宿主数据与权限并保留纯文字回退。

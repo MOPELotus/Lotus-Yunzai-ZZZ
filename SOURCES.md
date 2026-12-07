@@ -11,3 +11,9 @@
 - **内置素材**：默认模板与字体见 [主仓内置资源清单](https://github.com/MOPELotus/Lotus-Yunzai/tree/main/resources/builtin)。
 
 详细说明见 [README.md](README.md)。
+
+### 绝区零每日便笺（ZZZure/ZZZ-Plugin）
+- 上游仓库：https://github.com/ZZZure/ZZZ-Plugin
+- 固定提交：`c2acc9d9a8b63cf4130c003aab56ee0175939047`
+- 实际采用范围：仅参考 `resources/note/index.html`、`index.scss`、`index.css` 与 `playerinfo/specialtitle` 布局，并在当前架构原生 Skia 中实现玩家信息、电池电量/剩余恢复/进度条及每日状态列表（非全量同步上游）；实际使用 `resources/note/images/` 下的 7 个图像资源（`BgFrame.png`、`IconStamina.png`、`PetSelectBG.png`、`batteryBg.png`、`ActivityGeneralBtnBg02.png`、`yes.png`、`no.png`），图像指纹与固定 SHA 记录于 `assets/daily-note/SOURCES.json`。
+- 许可声明：代码部分沿用上游 AGPL-3.0 许可协议，游戏内图像资源版权归原权利方所有。
