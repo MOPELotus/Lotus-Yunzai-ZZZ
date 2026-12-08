@@ -1,3 +1,4 @@
+import { delegatedPanelOriginalGrant, isOriginalProfileOwner, type DelegatedPanelOriginalContext } from '../../lib/delegated-panel-original.ts';
 import { createHash } from "node:crypto";
 import { readdir, realpath } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -20,7 +21,7 @@ export interface PanelOriginal {
 export type ZzzAtlasPortraitReader = (roleId: number, preferIcon?: boolean, iconOnly?: boolean) =>
   Promise<{ readonly path: string; readonly bytes: Uint8Array; readonly image: Image } | undefined>;
 
-interface OriginalContext {
+interface OriginalContext extends DelegatedPanelOriginalContext {
   readonly adapter?: string;
   readonly message_type?: string;
   readonly self_id?: number;
@@ -31,6 +32,8 @@ interface OriginalContext {
 }
 
 interface PanelBinding {
+  readonly ownerQQ?: string;
+  readonly accountId?: string;
   readonly profileId: number;
   readonly uid: string;
   readonly region: string;
@@ -196,8 +199,10 @@ function positive(value: number | undefined): value is number {
 }
 
 function scope(context: OriginalContext): { adapter: "onebot" | "milky"; address: string } | undefined {
-  const { message_type: chat, self_id: bot, user_id: owner, group_id: group } = context;
-  if (context.isDelegated || context.privateCredentialSignal?.aborted || !positive(bot) || !positive(owner) ||
+  const grant = delegatedPanelOriginalGrant(context);
+  const { message_type: chat, self_id: bot, group_id: group } = context;
+  const owner = grant?.actor ?? context.user_id;
+  if ((context.isDelegated && !grant) || context.privateCredentialSignal?.aborted || !positive(bot) || !positive(owner) ||
       (chat !== "group" && chat !== "private")) return;
   const peer = chat === "group" ? group : owner;
   if (!positive(peer)) return;
@@ -213,7 +218,8 @@ function messageNumber(value: string | number | undefined, adapter: "onebot" | "
 }
 
 function validBinding(record: Partial<PanelBinding>) {
-  return positive(record.profileId) && record.profileId <= MAX_PROFILE_ID && typeof record.uid === "string" &&
+  return (record.ownerQQ === undefined || isOriginalProfileOwner(record.ownerQQ)) &&
+    (record.accountId === undefined || isOriginalProfileOwner(record.accountId) || /^os:(?:SG|US|EU):[1-9]\d{0,15}$/u.test(record.accountId)) && positive(record.profileId) && record.profileId <= MAX_PROFILE_ID && typeof record.uid === "string" &&
     typeof record.region === "string" && zzzPanelRegion(record.uid, record.region, "") === record.region;
 }
 
@@ -221,7 +227,7 @@ function decode(value: unknown, now: number): OriginalRecord | undefined {
   if (typeof value !== "string" || Buffer.byteLength(value) > 2048) return;
   try {
     const record = JSON.parse(value) as Partial<OriginalRecord> | null;
-    if (record && validBinding(record) && originalDescriptor(record.original) &&
+    if (record && (record.ownerQQ === undefined || record.accountId !== undefined) && validBinding(record) && originalDescriptor(record.original) &&
       positive(record.expiresAt) && record.expiresAt > now && record.expiresAt <= now + lifetime * 1000) {
       return record as OriginalRecord;
     }
@@ -245,7 +251,9 @@ export function createZzzPanelOriginalLedger(storage?: OriginalStorage, signal?:
       if (signal?.aborted || !room || !validBinding(binding) || !originalDescriptor(original)) return;
       const id = messageNumber(confirmed, room.adapter);
       if (id === undefined) return;
-      const record = { ...binding, original, expiresAt: now() + lifetime * 1000 };
+      const grant = delegatedPanelOriginalGrant(context);
+      if (grant && !binding.accountId) return;
+      const record = { ...binding, ...(grant && { ownerQQ: String(grant.owner) }), original, expiresAt: now() + lifetime * 1000 };
       const key = `${room.address}:${id}`;
       remember(key, record);
       try {
@@ -257,7 +265,7 @@ export function createZzzPanelOriginalLedger(storage?: OriginalStorage, signal?:
 
     async find(context: OriginalContext, reference: string | number | undefined) {
       const room = scope(context);
-      if (signal?.aborted || !room) return;
+      if (context.isDelegated || signal?.aborted || !room) return;
       const id = messageNumber(reference, room.adapter);
       if (id === undefined) return;
       const key = `${room.address}:${id}`;

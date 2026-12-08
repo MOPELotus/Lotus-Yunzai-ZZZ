@@ -1,3 +1,5 @@
+import { delegatedPanelOriginalGrant, type DelegatedPanelOriginalContext } from '../../lib/delegated-panel-original.ts';
+import { previewRedeemIdentity } from '../../packages/hoyo-client/redeem-submit.ts';
 import { panelQueryUser } from "../../lib/panel-query-target.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
@@ -6,7 +8,7 @@ import { zzzResourceDirectory } from "./card-theme.ts";
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createProfileStore, gameCommandProfileId, MAX_PROFILE_ID, ProfileError, type GameRole } from "@lotus-yunzai/account";
+import { createProfileStore, gameCommandProfileId, MAX_PROFILE_ID, ProfileError, type ProfileRequestContext, type GameRole } from "@lotus-yunzai/account";
 import { zzzCharacterGalleryRoot } from "@lotus-yunzai/atlas/gallery";
 import { createAtlasRuntimeCatalog, findTraditionalEntries } from "@lotus-yunzai/atlas/catalog";
 import { createProfileHoyoClient, GameRecordRequestError, HoyoRequestError } from "@lotus-yunzai/hoyo-client";
@@ -143,7 +145,7 @@ export function parseZzzPanelConfig(inherited: Json) {
   return { roleInterval };
 }
 
-interface PanelContext {
+interface PanelContext extends DelegatedPanelOriginalContext {
   readonly adapter?: string;
   readonly inlineImageByteLimit?: number;
   readonly user_id?: number;
@@ -157,6 +159,10 @@ interface PanelContext {
   readonly reply_id?: string | number;
   readonly lookupReply?: () => Promise<{ readonly user_id: number; readonly message: readonly { readonly type: string }[] } | undefined>;
   reply(message: string): unknown;
+}
+
+function originalAccountIdentity(source: ProfileRequestContext) {
+  return source.international ? `os:${source.international.realm}:${source.international.accountId}` : previewRedeemIdentity(source);
 }
 
 export function createZzzPanelCommands(profiles: ReturnType<typeof createProfileStore>, client: ReturnType<typeof createProfileHoyoClient>,
@@ -193,7 +199,7 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
   }
 
   async function originalPicture(context: PanelContext, qq: string, resources: string | undefined, sharedCommand: boolean) {
-    const session = sharedCommand ? context.groupOriginalSignal : context.privateCredentialSignal;
+    const session = context.message_type === "group" ? context.groupOriginalSignal : context.privateCredentialSignal;
     if (sharedCommand && (!session || session.aborted)) return;
     const sources = context.message?.filter(part => part.type === "reply");
     const sourceId = sources?.[0]?.id;
@@ -202,6 +208,7 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
       return sharedCommand ? undefined : $t("panel-command.text_4cfab4ad85");
     }
     const missing = sharedCommand ? undefined : $t("panel-command.text_68c18e077a");
+    if (!session || session.aborted) return missing;
     try {
       const record = await originals.find(context, context.reply_id);
       if (!record || session?.aborted) return missing;
@@ -210,14 +217,16 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
           quote.message.filter(part => part.type === "image").length !== 1) {
         return missing;
       }
-      await verifyRole(qq, record.profileId, record);
+      await verifyRole(record.ownerQQ ?? qq, record.profileId, record);
+      if (record.accountId && originalAccountIdentity(await profiles.requestContext(record.ownerQQ ?? qq, record.profileId, "zzz")) !== record.accountId) return missing;
       if (session?.aborted) return missing;
       const file = await readZzzPanelOriginal(resources, record.original, atlasPortrait,
         [galleryDirectory, await retainedGalleryDirectory], async snapshot => {
           const root = await readSyncedPanelGalleryRoot(undefined, snapshot);
           if (root) return join(root, "zzz-character");
         });
-      await verifyRole(qq, record.profileId, record);
+      await verifyRole(record.ownerQQ ?? qq, record.profileId, record);
+      if (record.accountId && originalAccountIdentity(await profiles.requestContext(record.ownerQQ ?? qq, record.profileId, "zzz")) !== record.accountId) return missing;
       if (!file || session?.aborted) return missing;
       return { type: "image" as const, file };
     } catch {
@@ -254,7 +263,7 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
   const handle = async (command: NonNullable<ReturnType<typeof zzzPanelCommand>>, context: PanelContext) => {
     const user = ["list", "detail", "showcase-detail", "damage", "proficiency"].includes(command.kind)
       ? panelQueryUser(context) : context.user_id;
-    if ((context.message_type !== "group" && context.message_type !== "private") || context.isDelegated ||
+    if ((context.message_type !== "group" && context.message_type !== "private") || (context.isDelegated && !(delegatedPanelOriginalGrant(context) && ["detail", "showcase-detail"].includes(command.kind))) ||
         typeof user !== "number" || !Number.isSafeInteger(user) || user < 1) {
       if (command.kind === "original" && command.sharedCommand) return;
       return $t("panel-command.text_b669aaeb8f");
@@ -274,7 +283,15 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
       const display: GameRole = { ...role, region };
       const { inlineImageByteLimit } = context;
       const theme = { qq, signal, legacyResources: resources, atlasPortrait, inlineImageByteLimit };
-      const sameRole = () => verifyRole(qq, profileId, identity);
+      const grant = delegatedPanelOriginalGrant(context);
+      const delegatedAccount = grant ? originalAccountIdentity(await profiles.requestContext(qq, profileId, 'zzz')) : undefined;
+      const sameRole = async () => {
+        await verifyRole(qq, profileId, identity);
+        if (grant && (!delegatedPanelOriginalGrant(context) || !delegatedAccount ||
+            originalAccountIdentity(await profiles.requestContext(qq, profileId, 'zzz')) !== delegatedAccount)) {
+          throw new ProfileError('changed', $t('panel-command.text_9cf98a9cde'));
+        }
+      };
 
       if (command.kind === "proficiency") {
         const local = command.showcase ? [] : await archive.read(identity);
@@ -331,7 +348,10 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
           type: "delivery" as const, message,
           async onDelivered(id: number) {
             await sameRole();
-            await originals.delivered(context, id, { profileId, uid: identity.uid, region }, original);
+            const grant = delegatedPanelOriginalGrant(context);
+            const accountId = grant ? delegatedAccount : undefined;
+            if (grant && !accountId) return;
+            await originals.delivered(context, id, { profileId, uid: identity.uid, region, ...(accountId && { accountId }) }, original);
           },
         };
       }
