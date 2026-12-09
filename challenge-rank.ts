@@ -1,6 +1,7 @@
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
+import { createZzzChallengeRankRefresh } from "./challenge-rank-refresh.ts";
 import { zzzResourceDirectory } from "./card-theme.ts";
 import type { createProfileStore, GameRole } from "@lotus-yunzai/account";
 import { previewRedeemIdentity } from "@lotus-yunzai/hoyo-client/redeem-submit";
@@ -8,13 +9,14 @@ import {
   currentPeriod, domesticRegion, rankRegion, idOf, isOwnedRank, rankCommand, rankIdentity, rankLabels, rankTowerSeason, rankType, sortedRankRows,
   type RankRow, type RankSnapshot, type RankType,
 } from "./challenge-rank-model.ts";
-import { createChallengeRankStore, readRankConfig, setRankGroupEnabled, type RankGeneration } from "./challenge-rank-store.ts";
+import { createChallengeRankStore, readRankConfig, readRankGroupSwitch, setRankGroupEnabled, type RankGeneration } from "./challenge-rank-store.ts";
 import { holoBossDuration } from "./holo-boss-card.ts";
 import { renderChallengeRank } from "./challenge-rank-card.ts";
 
 export interface ChallengeRankContext {
   readonly reply?: (message: string) => unknown;
   readonly user_id?: number;
+  readonly self_id?: number;
   readonly group_id?: number;
   readonly message_type?: string;
   readonly adapter?: string;
@@ -23,6 +25,7 @@ export interface ChallengeRankContext {
   readonly isBotMaster?: (userId: number) => boolean;
   readonly privateCredentialSignal?: AbortSignal;
   readonly isDelegated?: boolean;
+  readonly groupActivitySignal?: AbortSignal;
   readonly listCheckinGroupMembers?: () => Promise<readonly { id: number; name?: string }[] | undefined>;
 }
 
@@ -91,7 +94,10 @@ async function manageZzzChallengeRanks(context: ChallengeRankContext, command: A
   }
 }
 
-export function createZzzChallengeRanks(profiles: ReturnType<typeof createProfileStore>, signal: AbortSignal) {
+export function createZzzChallengeRanks(profiles: ReturnType<typeof createProfileStore>, signal: AbortSignal,
+  client?: Parameters<typeof createZzzChallengeRankRefresh>[1]) {
+  const refresh = client && createZzzChallengeRankRefresh(profiles, client, (qq, profileId) => ownedRankRole(profiles, qq, profileId));
+  const running = new Set<string>();
   async function roleKeepsOwnership(row: RankRow) {
     if (row.holo || row.voidFront || row.tower || !domesticRegion(row.region)) {
       const active = row.profileId && await ownedRankRole(profiles, row.qq, row.profileId).catch(() => undefined);
@@ -135,6 +141,7 @@ export function createZzzChallengeRanks(profiles: ReturnType<typeof createProfil
     },
     async handle(context: ChallengeRankContext, command: NonNullable<ReturnType<typeof rankCommand>>) {
       if (command.kind === "admin-toggle" || command.kind === "admin-clear") return manageZzzChallengeRanks(context, command, signal);
+      const active = AbortSignal.any([signal, ...(context.groupActivitySignal ? [context.groupActivitySignal] : [])]);
       const scope = rankGroup(context);
       if (command.kind === "tower-help") {
         return [scope ? undefined : $t("challenge-rank.text_3b1a607871"), $t("challenge-rank.text_c2cf2b0e72"),
@@ -148,6 +155,10 @@ export function createZzzChallengeRanks(profiles: ReturnType<typeof createProfil
       const store = createChallengeRankStore(redis);
       const { group, actor } = scope;
 
+      let partialSummary: string | undefined;
+      const summarized = (message: string) => [partialSummary, message].filter(Boolean).join("\n");
+      let runningKey: string | undefined;
+      let verifyDiscoveryScope: (() => Promise<void>) | undefined;
       try {
         if (command.kind === "visibility") {
           if (!await rankMembership(context, actor)) return $t("challenge-rank.text_f9fd277d3d");
@@ -157,7 +168,7 @@ export function createZzzChallengeRanks(profiles: ReturnType<typeof createProfil
             (await ownedRankRole(profiles, actor, command.profileId).catch(() => undefined))?.role : selected;
           if (!role || !rankIdentity(role.uid, role.region)) return ownedType ?
             $t("challenge-rank.text_7ff656ddba", { "value1": rankLabels[ownedType] }) : $t("challenge-rank.text_6e7b4ff3ac");
-          if (signal.aborted) return;
+          if (active.aborted) return;
           await store.setVisibility(group, command.types, role.uid, role.region, command.enabled, { qq: actor, profileId: command.profileId });
           return [{
             type: "at" as const, qq: actor,
@@ -171,32 +182,63 @@ export function createZzzChallengeRanks(profiles: ReturnType<typeof createProfil
         const members = await rankMembership(context, actor);
         if (!members) return $t("challenge-rank.text_f9fd277d3d");
         const generation = await store.generation(group, rankType(mode));
+        if (refresh) {
+          const key = `${group}:${rankType(mode)}`;
+          if (running.has(key)) return $t("challenge-rank.text_8d7a032aee");
+          runningKey = key;
+          running.add(key);
+          const stamp = (await readRankGroupSwitch()).stamp;
+          const deadline = AbortSignal.any([active, AbortSignal.timeout(45_000)]);
+          const authority = async (qq: string) => {
+            deadline.throwIfAborted();
+            const latest = await rankMembership(context, actor);
+            if (!latest?.has(qq) || !(await readRankConfig(group)).allowed ||
+              (await readRankGroupSwitch()).stamp !== stamp || await store.generation(group, rankType(mode)) !== generation)
+              throw new Error("group-rank-authority-changed");
+            deadline.throwIfAborted();
+          };
+          verifyDiscoveryScope = () => authority(actor);
+          const discoveryMembers = new Set([...members].filter(qq => qq !== String(context.self_id)));
+          const result = await refresh(store, group, mode, discoveryMembers, generation, authority, deadline);
+          await verifyDiscoveryScope();
+          if (result.failed) partialSummary = $t("challenge-rank.refresh_summary", { count: result.count, refreshed: result.refreshed, failed: result.failed });
+          active.throwIfAborted();
+        }
         const candidates = await store.rows(group, mode, members, Date.now(), generation);
         const owned: RankRow[] = [];
         for (const row of candidates) {
           if (await roleKeepsOwnership(row)) owned.push(row);
-          if (signal.aborted) return;
+          if (active.aborted) return;
         }
         const rows = sortedRankRows(mode, owned).slice(0, settings.maximum);
         if (!rows.length) {
           const season = rankTowerSeason(rankType(mode));
-          if (season) return $t("challenge-rank.text_3b5f19a85b", { "season": season, "value2": season });
+          if (season) return summarized($t("challenge-rank.text_3b5f19a85b", { "season": season, "value2": season }));
           const include = mode === "ABYSS" ? $t("challenge-rank.text_2c73012572") : mode === "HOLO_BOSS" ? $t("challenge-rank.text_90d20e4089") : mode === "VOID_FRONT_BATTLE" ? $t("challenge-rank.text_5fe46e6ded") : $t("challenge-rank.text_d5636be4da");
-          return $t("challenge-rank.text_2bdf276b7b", { "name": name, "include": include, "value3": include });
+          return summarized($t("challenge-rank.text_2bdf276b7b", { "name": name, "include": include, "value3": include }));
         }
         const result = await renderChallengeRank(mode, rows, {
-          signal, legacyResources: zzzResourceDirectory(), inlineImageByteLimit: context.inlineImageByteLimit,
+          signal: active, legacyResources: zzzResourceDirectory(), inlineImageByteLimit: context.inlineImageByteLimit,
         }).catch(() => undefined);
-        if (signal.aborted) return;
+        if (active.aborted) return;
         const after = await rankMembership(context, actor);
         if (!after || !(await Promise.all(rows.map(roleKeepsOwnership))).every(Boolean) ||
             !(await readRankConfig(group)).allowed || !await store.stillVisible(group, mode, after, rows, Date.now(), generation)) {
           return $t("challenge-rank.text_164398a2cd");
         }
-        if (signal.aborted) return;
-        if (result) return { type: "image" as const, file: result.png };
+        if (active.aborted) return;
+        await verifyDiscoveryScope?.();
+        if (result) {
+          if (partialSummary && context.reply) {
+            try { await context.reply(partialSummary); partialSummary = undefined; } catch { /* Include it in the final reply instead. */ }
+            await verifyDiscoveryScope?.();
+            if (active.aborted) return;
+          }
+          const image = { type: "image" as const, file: result.png };
+          return partialSummary ? [partialSummary, image] : image;
+        }
         const season = rankTowerSeason(rankType(mode));
-        return [$t("challenge-rank.text_75328387da", { "name": name }), ...rows.map((row, index) => {
+        return [partialSummary, $t("challenge-rank.text_75328387da", { "name": name }), ...rows.map((row, index) => {
           const member = `${index + 1}. ${row.nickname}`;
           if (row.holo) return $t("challenge-rank.text_4933ee76a2", { "member": member, "bonus": row.bonus, "value3": holoBossDuration(row.score), "undamaged": row.holo.undamaged });
           if (row.tower && season) {
@@ -205,9 +247,11 @@ export function createZzzChallengeRanks(profiles: ReturnType<typeof createProfil
             return [member, ...metrics].join(" · ");
           }
           return `${member} · ${row.score}`;
-        })].join("\n");
+        })].filter(Boolean).join("\n");
       } catch {
-        if (!signal.aborted) return $t("challenge-rank.text_8d7a032aee");
+        if (!active.aborted) return $t("challenge-rank.text_8d7a032aee");
+      } finally {
+        if (runningKey) running.delete(runningKey);
       }
     },
   };

@@ -320,6 +320,16 @@ export function createChallengeRankStore(redis: Redis, legacyData = Bun.env.LOTU
       await transaction.exec();
       return true;
     },
+    async mayRefresh(group: string, type: RankType, profile: RankProfile) {
+      const field = rankIdentity(profile.uid, profile.region);
+      if (!field || !profile.profileId) return false;
+      const { status, owners } = keys(group, type);
+      const visible = await redis.hGet(status, field);
+      if (isOwnedRank(type)) return visible === "1" &&
+        await redis.hGet(owners, field) === rankOwner(profile.qq, profile.profileId);
+      if (visible !== null) return visible === "1";
+      return !legacyUid.test(profile.uid) || await redis.get(oldStatus(group, type, profile.uid)) !== "0";
+    },
     async rows(group: string, mode: RankMode, members: ReadonlySet<string>, now: number, expected?: RankGeneration) {
       const type = rankType(mode);
       const generation = expected === undefined ? await readGeneration(redis, group, type) : expected;

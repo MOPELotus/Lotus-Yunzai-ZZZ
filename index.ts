@@ -140,7 +140,7 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
   const legacyMonthly = Bun.env.LOTUS_ZZZ_LEGACY_MONTHLY_DIR?.trim();
   const monthly = createZzzMonthlyCommands(profiles, client,
     createZzzMonthlyArchive(monthlyDirectory, legacyMonthly ? [legacyMonthly] : monthlyLegacyDirectories, lockFile), signal);
-  const challengeRanks = createZzzChallengeRanks(profiles, signal);
+  const challengeRanks = createZzzChallengeRanks(profiles, signal, client);
   const reminder = createZzzChallengeReminders(profiles, client, signal);
   const requestShowcase = createZzzShowcaseClient();
   const panelCommands = createZzzPanelCommands(profiles, client, lockFile, signal, requestShowcase);

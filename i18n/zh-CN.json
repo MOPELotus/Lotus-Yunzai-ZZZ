@@ -321,7 +321,7 @@
     "challenge-rank.text_164398a2cd": "群排名的成员或可见状态已变化，请重新查询。",
     "challenge-rank.text_1b5edd625f": "已清空本群式舆防卫战排行榜。群成员查询本期战绩后可重新登记。",
     "challenge-rank.text_2457e1bd85": "仅限主人操作。",
-    "challenge-rank.text_2bdf276b7b": "没有{name}排名，请先 %显示{include}排名，并在本群用 %{value3} 查询本期战绩。",
+    "challenge-rank.text_2bdf276b7b": "本期暂无可展示的{name}排名（可能尚无本期成绩、已设置隐藏或未开启展示授权，或本次读取失败）。群榜现已按群成员已有绑定档案即时读取，无需先在群内查战绩；如需开启个人展示可使用 %显示{include}排名，单独查询本人战绩请使用 %{value3}。",
     "challenge-rank.text_2c73012572": "深渊",
     "challenge-rank.text_3b1a607871": "请在群聊中查询排名！",
     "challenge-rank.text_3b5f19a85b": "没有爬塔S{season}排名，请先 %显示爬塔S{value2}排名，并在本群用 %爬塔 查询战绩。",
@@ -1389,7 +1389,8 @@
     "index.gacha_pool_help": "%抽卡记录 / %全部记录：查看全部卡池；%角色记录 / %武器记录 / %音擎记录 / %常驻记录 / %邦布记录：查看对应单个卡池；%角色回响记录 / %音擎回响记录 / %武器回响记录：查看对应回响卡池。后缀加数字可指定档案。",
     "note.stamina": "电池电量",
     "note.daily": "每日情况",
-    "note.remaining": "剩余"
+    "note.remaining": "剩余",
+    "challenge-rank.refresh_summary": "本次共筛选 {count} 个候选档案，成功取到本期成绩 {refreshed} 份，请求或校验失败 {failed} 份（无本期成绩不算失败）。读取失败的档案仍保留此前合法有效记录，因此当前结果不代表全员实时读取成功。"
   },
   "parameters": {
     "challenge-rank-card.text_85b772fa7e": {
