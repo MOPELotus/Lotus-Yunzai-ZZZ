@@ -12,7 +12,7 @@ import type { InboundSegment, ReplyOptions, MessageEvent, MessageReply } from ".
 import { createProfileStore, gameCommandProfileId, MAX_PROFILE_ID, ProfileError, profileCookieAccountId, type GameRole, type ProfileRequestContext } from "@lotus-yunzai/account";
 import { createGachaUpdater } from "@lotus-yunzai/gacha/update";
 import {
-  createProfileHoyoClient, GameRecordRequestError, HoyoRequestError, isZzzGachaLinkMessage, parseZzzGachaLink, readZzzGachaLink, resolveZzzGachaLinkRole, resolveZzzTuningRegion,
+  createProfileHoyoClient, GameRecordRequestError, HoyoRequestError, isCookieExpired, isZzzGachaLinkMessage, parseZzzGachaLink, readZzzGachaLink, resolveZzzGachaLinkRole, resolveZzzTuningRegion,
   splitZzzExploration, ZzzManualGachaLinkRequired, ZzzTuningRateLimitError, type ZzzExplorationSnapshot, type ZzzGameRecordSnapshot,
   type ZzzHollowMode, type ZzzOwnedBuddyRoster, type ZzzZenkovMode,
 } from "@lotus-yunzai/hoyo-client";
@@ -826,6 +826,9 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
       } catch (error) {
         if (signal.aborted) return;
         if (error instanceof ZzzManualGachaLinkRequired) return recall.transient(linkSession(context, profileId));
+        if (error instanceof HoyoRequestError && error.code === "refresh" && isCookieExpired(error.cause)) {
+          return $t("index.gacha-login-expired", { profileId });
+        }
         if (error instanceof ZzzTuningHistoryChangedError) return $t("index.text_fb6f6ac9a5");
         if (error instanceof ProfileError) {
           if (error.code === "missing" || error.code === "login-required") return $t("index.text_76720712c8", { "profileId": profileId });

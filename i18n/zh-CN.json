@@ -1390,7 +1390,8 @@
     "note.stamina": "电池电量",
     "note.daily": "每日情况",
     "note.remaining": "剩余",
-    "challenge-rank.refresh_summary": "本次共筛选 {count} 个候选档案，成功取到本期成绩 {refreshed} 份，请求或校验失败 {failed} 份（无本期成绩不算失败）。读取失败的档案仍保留此前合法有效记录，因此当前结果不代表全员实时读取成功。"
+    "challenge-rank.refresh_summary": "本次共筛选 {count} 个候选档案，成功取到本期成绩 {refreshed} 份，请求或校验失败 {failed} 份（无本期成绩不算失败）。读取失败的档案仍保留此前合法有效记录，因此当前结果不代表全员实时读取成功。",
+    "index.gacha-login-expired": "绝区零登录凭据已失效且无法自动续期，请发送 #扫码登录{profileId}（默认档案可直接 #扫码登录）重新登录后再试。"
   },
   "parameters": {
     "challenge-rank-card.text_85b772fa7e": {
