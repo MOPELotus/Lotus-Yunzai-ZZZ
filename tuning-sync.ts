@@ -1,3 +1,4 @@
+import { gachaDiagnosticStage } from '../../packages/hoyo-client/gacha-diagnostics.ts';
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -43,6 +44,7 @@ export function createZzzTuningSync(
     async sync(qq: string, profileId = 1, options: ZzzTuningOptions = {}) {
       const original = await profiles.requestSelectedContext(qq, profileId, "zzz");
       const uid = original.role.uid;
+      gachaDiagnosticStage('archive-read');
       const current = await history.read(qq, uid);
       const role = { uid, region: resolveZzzTuningRegion(original) };
       const observed = current ?? await readRetired(qq, role);
@@ -58,6 +60,7 @@ export function createZzzTuningSync(
         options.signal?.throwIfAborted();
       }
 
+      gachaDiagnosticStage('archive-write');
       return history.update({ qq, uid }, verifyProfile, async (previous) => {
         // An earlier request can finish later with older official data. Publish only against the snapshot it started from.
         const baseline = previous ?? await readRetired(qq, role);

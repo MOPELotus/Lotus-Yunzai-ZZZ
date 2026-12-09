@@ -1,3 +1,4 @@
+import { withGachaDiagnostics, diagnoseGachaFailure, gachaDiagnosticStage, observeGachaTransport } from '../../packages/hoyo-client/gacha-diagnostics.ts';
 import { splitGachaPoolPages } from "../../lib/gacha-pool-pages.ts";
 import { gachaImageReply } from "../../lib/gacha-image-reply.ts";
 import { sendCommandReply } from "../../lib/commands.ts";
@@ -12,7 +13,7 @@ import type { InboundSegment, ReplyOptions, MessageEvent, MessageReply } from ".
 import { createProfileStore, gameCommandProfileId, MAX_PROFILE_ID, ProfileError, profileCookieAccountId, type GameRole, type ProfileRequestContext } from "@lotus-yunzai/account";
 import { createGachaUpdater } from "@lotus-yunzai/gacha/update";
 import {
-  createProfileHoyoClient, GameRecordRequestError, HoyoRequestError, isCookieExpired, isZzzGachaLinkMessage, parseZzzGachaLink, readZzzGachaLink, resolveZzzGachaLinkRole, resolveZzzTuningRegion,
+  createProfileHoyoClient, GameRecordRequestError, HoyoRequestError, isZzzGachaLinkMessage, parseZzzGachaLink, readZzzGachaLink, resolveZzzGachaLinkRole, resolveZzzTuningRegion,
   splitZzzExploration, ZzzManualGachaLinkRequired, ZzzTuningRateLimitError, type ZzzExplorationSnapshot, type ZzzGameRecordSnapshot,
   type ZzzHollowMode, type ZzzOwnedBuddyRoster, type ZzzZenkovMode,
 } from "@lotus-yunzai/hoyo-client";
@@ -58,7 +59,7 @@ import { buildZzzTuningDetail, buildZzzTuningInventoryReply } from "./tuning-det
 import { sameZzzTuningProfile, zzzTuningProfile } from "./tuning-profile.ts";
 import { renderZzzTuningDetail } from "./tuning-detail-card.ts";
 import { createZzzInventoryQuery, zzzInventoryCommand } from "./tuning-inventory-command.ts";
-import { renderZzzTuningFailure, renderZzzTuningResult, zzzTuningFailureText } from "./tuning-result-card.ts";
+import { renderZzzTuningResult } from "./tuning-result-card.ts";
 import { createZzzTuningSync, ZzzTuningHistoryChangedError } from "./tuning-sync.ts";
 import { renderZzzZenkov, zzzZenkovFollowUp, zzzZenkovText } from "./zenkov-card.ts";
 import { zzzCommandProfileSuffix } from "./profile-command.ts";
@@ -158,6 +159,7 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
   const syncOfficial = createGachaUpdater((qq, profileId, workflow?: AbortSignal) =>
     sync.sync(qq, profileId, { signal: workflow ? AbortSignal.any([signal, workflow]) : signal }));
   async function gachaUpdate(qq: string, profileId: number, notify?: () => unknown, _isDelegated?: boolean, workflow?: AbortSignal) {
+    return withGachaDiagnostics({ game: 'zzz', qq, profileId, signal: workflow ?? signal }, async () => {
     const role = await profiles.savedRole(qq, profileId, "zzz");
     if (overseasRegion(role)) {
       const source = await profiles.requestSelectedContext(qq, profileId, "zzz");
@@ -165,6 +167,7 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
       return syncInternational(qq, profileId, notify, workflow);
     }
     return syncOfficial(qq, profileId, notify, workflow);
+    });
   }
   const legacyOverride = Bun.env.LOTUS_ZZZ_LEGACY_HISTORY_DIR;
   const legacySources = legacyOverride ? [] : retiredData.map(directory => fileURLToPath(new URL("zzzGachaJson/", directory)));
@@ -183,7 +186,7 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
       }
     };
     const link = parseZzzGachaLink(key.url.href, source.role);
-    const latest = await readZzzGachaLink(link, hoyoTransport ?? fetch, { signal: active }, verify);
+    const latest = await readZzzGachaLink(link, observeGachaTransport(hoyoTransport ?? fetch), { signal: active }, verify);
     const old = await linkHistory.read(qq, latest);
     const known = new Set(old?.pools.flatMap(pool => pool.records.map(row => row.id)) ?? []);
     const { stats } = await linkHistory.merge({ qq, uid: key.uid, region: key.region }, latest, verify);
@@ -813,40 +816,31 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
       }
       const qq = String(user_id);
       if (!update) return view(qq, profileId, context, linkedOnly !== null, viewing?.[1]);
+      return withGachaDiagnostics({ game: 'zzz', qq, profileId, signal }, async () => {
       try {
         const result = await gachaUpdate(qq, profileId, () =>
           context.reply($t("index.text_48afbcd626", { "profileId": profileId })));
         if (!result) return $t("index.text_da0a78540b");
+        gachaDiagnosticStage('render');
         try {
           const { png } = await renderZzzTuningResult(qq, result);
           return { type: "image" as const, file: png };
-        } catch {
+        } catch (error) {
+          diagnoseGachaFailure(error);
           return $t("index.text_ae4d566def");
         }
       } catch (error) {
         if (signal.aborted) return;
+        const failure = diagnoseGachaFailure(error);
         if (error instanceof ZzzManualGachaLinkRequired) return recall.transient(linkSession(context, profileId));
-        if (error instanceof HoyoRequestError && error.code === "refresh" && isCookieExpired(error.cause)) {
-          return $t("index.gacha-login-expired", { profileId });
-        }
         if (error instanceof ZzzTuningHistoryChangedError) return $t("index.text_fb6f6ac9a5");
         if (error instanceof ProfileError) {
           if (error.code === "missing" || error.code === "login-required") return $t("index.text_76720712c8", { "profileId": profileId });
           if (error.code === "role-missing") return $t("index.text_f4a9dc8367", { "profileId": profileId });
         }
-        const reason = error instanceof ZzzTuningRateLimitError ? "rate-limited"
-          : (error instanceof ProfileError && error.code === "changed") ||
-            (error instanceof HoyoRequestError && error.code === "profile-changed") ? "profile-changed"
-          : error instanceof HoyoRequestError && error.code === "transport" ? "network-failed"
-          : error instanceof HoyoRequestError && error.status !== undefined && error.status >= 500 && error.status <= 599
-            ? "service-unavailable" : "request-failed";
-        try {
-          const { png } = await renderZzzTuningFailure({ qq, profileId, reason });
-          return { type: "image" as const, file: png };
-        } catch {
-          return zzzTuningFailureText(reason);
-        }
+        return $t(`gacha.error.${failure}`, { profileId });
       }
+      });
     },
   };
 }
