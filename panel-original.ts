@@ -1,4 +1,4 @@
-import { isScopedBusinessIdentity, type ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
+import { matchesScopedBusinessIdentity, type ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
 import type { ProtocolIncomingMessage } from "../../lib/adapters/optional-protocol.ts";
 import type { ProtocolDeliveredReceipt } from "../../lib/messages.ts";
 import { delegatedPanelOriginalGrant, isOriginalProfileOwner, type DelegatedPanelOriginalContext } from '../../lib/delegated-panel-original.ts';
@@ -206,7 +206,7 @@ function positive(value: number | undefined): value is number {
 function scope(context: OriginalContext): { adapter: "onebot" | "milky" | "qqbot"; address: string } | undefined {
   if (context.profileOwner !== undefined) {
     const owner = context.profileOwner;
-    if (!isScopedBusinessIdentity(owner) || !owner.current() || context.isDelegated || !context.protocolMessage) return;
+    if (context.isDelegated || !context.protocolMessage || !matchesScopedBusinessIdentity(owner, context.protocolMessage)) return;
     return { adapter: "qqbot", address: `lotus-yunzai:zzz-panel-original:${owner.realmKey}:${owner.owner}:${owner.conversationKey}:${createHash("sha256").update(context.protocolMessage.actor).digest("hex")}` };
   }
   const grant = delegatedPanelOriginalGrant(context);

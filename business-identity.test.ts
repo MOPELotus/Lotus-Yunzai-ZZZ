@@ -1,3 +1,4 @@
+import { protocolConversationKey } from "../../lib/adapters/optional-protocol.ts";
 import { test, expect } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -14,7 +15,7 @@ import type { ProtocolIncomingMessage } from "../../lib/adapters/optional-protoc
 
 function fixture(root: string, store = createProfileStore(join(root, "profiles")), options: { permissions?: readonly ("game-settings" | "host-maintenance")[]; conversationKey?: string } = {}) {
   const abort = new AbortController();
-  const scope = issueScopedBusinessIdentity({ authRevision: "synthetic-r1", realmKey: "e".repeat(64), principal: "a".repeat(64), conversationKey: options.conversationKey ?? "private:test", permissions: options.permissions,
+  const scope = issueScopedBusinessIdentity({ protocolActor: "opaque-actor", authRevision: "synthetic-r1", realmKey: "e".repeat(64), principal: "a".repeat(64), conversationKey: options.conversationKey ?? "private:test", permissions: options.permissions,
     dataRoot: root, store, storageOwnerKey: `qqbot_${"a".repeat(64)}`, current: () => !abort.signal.aborted, signal: abort.signal });
   bindZzzBusinessScope(scope.store, scope);
   return { scope, abort };
@@ -45,8 +46,8 @@ test("owned inventory uses opaque owner with no QQ user or bot ID and discards d
   expect(calls).toBe(1);
 });
 test("opaque original receipts bind actor, conversation and arbitrary string message ID", async () => {
-  const { scope, abort } = fixture("/var/tmp/zzz-scoped-original");
-  const incoming = { actor: "opaque-actor", replyTo: "message/with:opaque-id" } as ProtocolIncomingMessage;
+  const incoming: ProtocolIncomingMessage = { scope: { adapter: "qqbot", instance: "fixture", platform: "qq", account: "fixture-app" }, conversation: { kind: "private", id: "fixture-peer" }, actor: "opaque-actor", messageId: "incoming", parts: [], replyTo: "message/with:opaque-id" };
+  const { scope, abort } = fixture("/var/tmp/zzz-scoped-original", undefined, { conversationKey: protocolConversationKey(incoming) });
   const ctx = { profileOwner: scope, protocolMessage: incoming, message_type: "private" };
   const ledger = createZzzPanelOriginalLedger(undefined, scope.signal);
   const binding = { profileId: 1, uid: "123456789", region: "prod_gf_cn" };
