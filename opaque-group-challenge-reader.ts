@@ -26,17 +26,28 @@ export function createOpaqueZzzChallengeReader(scope: ScopedBusinessIdentity,
       if (current.role.uid !== ownRole.uid || current.role.region !== ownRole.region || current.role.gameBiz !== ownRole.gameBiz ||
           (revision !== undefined && current.revision !== revision)) throw new Error("opaque-group-caller-changed");
       signal.throwIfAborted();
+      return current;
     };
-    await verify(source.revision);
+    const publicTarget = async (current: typeof source) => {
+      // Own-account endpoints can bypass public privacy: visibility defaults are not publishing consent.
+      if (current.role.uid === binding.role.uid) return false;
+      const owned = await profiles.roleCatalog(scope.owner, profileId, { ownedOnly: true }).catch(() => undefined);
+      signal.throwIfAborted(); await scope.verify(); await binding.verify();
+      if (!owned || owned.revision !== current.revision || !Array.isArray(owned.catalog.zzz)) return false;
+      return !owned.catalog.zzz.some(role => role.uid === binding.role.uid);
+    };
+    if (!await publicTarget(await verify(source.revision))) return;
     // Game-record endpoints authenticate the caller realm Cookie while explicitly selecting the target role.
     // Privacy/authorization errors are retained by the shared HTTP reader; no member credential is requested.
     const target = { ...source.role, ...binding.role, nickname: binding.role.nickname ?? "" };
-    const verifyTarget = async () => { signal.throwIfAborted(); await scope.verify(); await binding.verify(); };
+    const verifyTarget = async () => {
+      if (!await publicTarget(await verify())) throw new Error("opaque-group-target-not-public");
+    };
     const type = rankType(mode), options = { scheduleType: 1 as const, signal, verifyTarget };
     const response = await withCaptchaInteraction(() => false, () => type === "ABYSS" ? client.fetchPublicZzzShiyu(source, target, options) :
       type === "DEADLY" ? client.fetchPublicZzzDeadly(source, target, options) : type === "HOLO_BOSS" ? client.fetchPublicZzzHoloBoss(source, target, options) :
       type === "VOID_FRONT_BATTLE" ? client.fetchPublicZzzVoidFront(source, target, options) : client.fetchPublicZzzClimbingTower(source, target, { signal, verifyTarget }));
-    await verify(response.revision);
+    if (!await publicTarget(await verify(response.revision))) return;
     if (response.uid !== binding.role.uid || response.region !== binding.role.region) throw new Error("opaque-group-target-mismatch");
     const { revision: _callerRevision, refreshedCookie: _refreshedCookie, ...snapshot } = response;
     return snapshot;

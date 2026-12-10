@@ -119,7 +119,7 @@ test("opaque challenge reader uses only caller archive, fixed public target and 
   let source: import("@lotus-yunzai/account").ProfileRequestContext;
   let archiveReads = 0, network = 0;
   const scope = issueScopedBusinessIdentity({ protocolActor: "fixture-actor", authRevision: "fixture", realmKey: "e".repeat(64), principal, conversationKey: "synthetic-group",
-    storageOwnerKey: owner, dataRoot: root, store: { async requestSelectedContext(requestedOwner: string, id: number, game: string) { archiveReads++; expect([requestedOwner, id, game]).toEqual([owner, 1, "zzz"]); return source; } } as never,
+    storageOwnerKey: owner, dataRoot: root, store: { async requestSelectedContext(requestedOwner: string, id: number, game: string) { archiveReads++; expect([requestedOwner, id, game]).toEqual([owner, 1, "zzz"]); return source; }, async roleCatalog(requestedOwner: string, id: number, options: unknown) { expect([requestedOwner, id, options]).toEqual([owner, 1, { ownedOnly: true }]); return { revision: source.revision, catalog: { zzz: [source.role] } }; } } as never,
     current: () => !abort.signal.aborted, signal: abort.signal });
   source = { qq: owner, profileId: 1, game: "zzz", revision: "fixture", role: { uid: "12345678", region: "prod_gf_cn", gameBiz: "nap_cn", nickname: "caller", chosen: true },
     account: { cookie: "ltuid=42;ltoken=caller-only" }, device: { id: "fixture-device", fp: "fixture-fp" } } as typeof source;
@@ -152,5 +152,37 @@ test("a bounded group query reports timeout while scope revocation discards outp
     expect(await challenges({}, { kind: "board", mode: "ABYSS" })).toContain("超时");
     abort.abort();
     expect(await panel({}, zzzPanelRankCommand("%最强安比")!)).toBeUndefined();
+  } finally { abort.abort(); await rm(root, { recursive: true, force: true }); }
+});
+
+test("caller-owned selected and secondary roles never publish private challenge data to a group", async () => {
+  const { createOpaqueZzzChallengeReader } = await import("./opaque-group-challenge-reader.ts");
+  const { createOpaqueZzzChallengeRanks } = await import("./opaque-group-challenge.ts");
+  const root = await mkdtemp(join(tmpdir(), "zzz-private-challenge-denied-")), abort = new AbortController(), principal = "a".repeat(64), owner = `qqbot_${principal}`;
+  const selected = { uid: "12345678", region: "prod_gf_cn", gameBiz: "nap_cn", nickname: "caller", chosen: true };
+  const secondary = { ...selected, uid: "23456789" };
+  const source = { qq: owner, profileId: 1, game: "zzz", revision: "fixture", role: selected } as import("@lotus-yunzai/account").ProfileRequestContext;
+  let catalogMissing = false, network = 0, rendered = 0;
+  const scope = issueScopedBusinessIdentity({ protocolActor: "fixture-actor", authRevision: "fixture", realmKey: "e".repeat(64), principal, conversationKey: "synthetic-group", storageOwnerKey: owner, dataRoot: root,
+    store: { async requestSelectedContext() { return source; }, async roleCatalog(requestedOwner: string, id: number, options: unknown) {
+      expect([requestedOwner, id, options]).toEqual([owner, 1, { ownedOnly: true }]);
+      if (catalogMissing) throw Error("catalog unavailable");
+      return { revision: source.revision, catalog: { zzz: [selected, secondary] } };
+    } } as never, current: () => !abort.signal.aborted, signal: abort.signal });
+  const client = { async fetchPublicZzzShiyu() { network++; throw Error("private endpoint response must never be requested"); } } as never;
+  const read = createOpaqueZzzChallengeReader(scope, scope.store, client);
+  const own = member(principal, selected.uid), secondaryOwnedByAnotherPrincipal = member("b".repeat(64), secondary.uid);
+  const provider = { conversationKey: scope.conversationKey, stateKey: "fixture", complete: true, membership: { kind: "group" as const, id: "fixture" }, current: scope.current, verify: scope.verify,
+    list: async () => [own, secondaryOwnedByAnotherPrincipal], isVisible: async () => true, setVisibility: async () => true, groupEnabled: async () => true, setGroupEnabled: async () => true };
+  const rank = createOpaqueZzzChallengeRanks(scope, provider, scope.signal, read, { async render() { rendered++; throw Error("private scores must never render"); } });
+  try {
+    expect(await read(own, "ABYSS", scope.signal)).toBeUndefined();
+    expect(await read(secondaryOwnedByAnotherPrincipal, "ABYSS", scope.signal)).toBeUndefined();
+    expect(await rank({}, { kind: "board", mode: "ABYSS" })).toContain("暂无");
+    expect(network).toBe(0); expect(rendered).toBe(0);
+    catalogMissing = true;
+    expect(await read(own, "ABYSS", scope.signal)).toBeUndefined();
+    expect(await read(member("c".repeat(64), "34567890"), "ABYSS", scope.signal)).toBeUndefined();
+    expect(network).toBe(0);
   } finally { abort.abort(); await rm(root, { recursive: true, force: true }); }
 });
