@@ -10,7 +10,7 @@ import { zzzPanelRankCommand } from "./panel-rank-model.ts";
 
 function member(principal: string, uid: string, revision = "fixture-v1"): QqBotGroupProfile {
   return { owner: `qqbot_${principal}`, principal, profileId: 1, role: { uid, region: "prod_gf_cn", gameBiz: "nap_cn", nickname: "fixture" }, revision,
-    observedAt: Date.now(), current: () => true, verify: async () => {} };
+    roleOwned: false, observedAt: Date.now(), current: () => true, verify: async () => {} };
 }
 
 test("opaque group rank candidates reject legacy owners and ambiguous bindings, keeping role dedupe separate", () => {
