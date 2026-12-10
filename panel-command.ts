@@ -1,3 +1,5 @@
+import { getQqBotDelegatedOriginal, registerQqBotDelegatedOriginal } from "../../lib/adapters/qqbot-delegated-original.ts";
+import { matchesQqBotDelegatedExecution, matchesQqBotDelegatedOriginalBinding, type QqBotDelegatedLease } from "../../lib/adapters/qqbot-execute.ts";
 import { readScopedZzzPanelSettings } from "./scoped-panel-settings.ts";
 import type { ProtocolDeliveredReceipt } from "../../lib/messages.ts";
 import type { ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
@@ -151,6 +153,11 @@ export function parseZzzPanelConfig(inherited: Json) {
 }
 
 interface PanelContext extends DelegatedPanelOriginalContext {
+  readonly protocolDelegation?: QqBotDelegatedLease;
+  readonly protocolOriginals?: object;
+  readonly protocolOriginalPurpose?: object;
+  readonly normalizedMessage?: string;
+  readonly msg?: string;
   readonly profileOwner?: ScopedBusinessIdentity;
   readonly protocolMessage?: ProtocolIncomingMessage;
   readonly adapter?: string;
@@ -168,12 +175,28 @@ interface PanelContext extends DelegatedPanelOriginalContext {
   reply(message: string): unknown;
 }
 
+export function isZzzScopedDelegatedPanelQuery(context: PanelContext, scope: ScopedBusinessIdentity | undefined,
+  command: NonNullable<ReturnType<typeof zzzPanelCommand>>) {
+  return !!scope && context.profileOwner === scope && ["detail", "showcase-detail"].includes(command.kind) && matchesQqBotDelegatedExecution(context);
+}
+interface BoundOriginalRecord {
+  readonly owner?: string;
+  readonly ownerQQ?: string;
+  readonly accountId?: string;
+  readonly profileId: number;
+  readonly uid: string;
+  readonly region: string;
+  readonly gameBiz?: string;
+  readonly original: import("./panel-original.ts").PanelOriginal;
+  readonly expiresAt: number;
+}
+
 function originalAccountIdentity(source: ProfileRequestContext) {
   return source.international ? `os:${source.international.realm}:${source.international.accountId}` : previewRedeemIdentity(source);
 }
 
 export function createZzzPanelCommands(profiles: ReturnType<typeof createProfileStore>, client: ReturnType<typeof createProfileHoyoClient>,
-  lock: AcquireRoleArchiveLock, signal: AbortSignal, requestShowcase = createZzzShowcaseClient()) {
+  lock: AcquireRoleArchiveLock, signal: AbortSignal, requestShowcase = createZzzShowcaseClient(), renderDetail = renderZzzPanelDetail) {
   const profileScope = ZzzBusinessScope(profiles);
   const archive = createZzzPanelStorage(lock, profileScope ? {
     managed: ZzzBusinessDirectory(profiles, "panels", ""), legacy: ZzzBusinessDirectory(profiles, "legacy-disabled", ""), profileScope,
@@ -210,6 +233,38 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
     signal.throwIfAborted();
   }
 
+  async function readOriginalRecord(record: BoundOriginalRecord, context: Omit<PanelContext, "message">, qq: string, resources: string | undefined,
+    sharedCommand = false) {
+    const purpose = getQqBotDelegatedOriginal(context, profiles);
+    const owner = record.owner ?? record.ownerQQ ?? qq;
+    if (context.isDelegated && (!purpose || purpose.game !== "zzz" || purpose.owner !== owner || purpose.profileId !== record.profileId ||
+        purpose.uid !== record.uid || purpose.region !== record.region || purpose.gameBiz !== record.gameBiz)) return;
+    const session = purpose?.signal ?? profileScope?.signal ?? (context.message_type === "group" ? context.groupOriginalSignal : context.privateCredentialSignal) ?? signal;
+    if (!session || session.aborted || record.expiresAt <= Date.now()) return;
+    const verify = async () => {
+      session.throwIfAborted(); signal.throwIfAborted();
+      await purpose?.verify();
+      if (record.expiresAt <= Date.now()) throw new DOMException("panel-original-expired", "AbortError");
+      await verifyRole(owner, record.profileId, record);
+      const role = await profiles.savedRole(owner, record.profileId, "zzz");
+      if (record.gameBiz !== undefined && role.gameBiz !== record.gameBiz) throw new DOMException("panel-original-role-changed", "AbortError");
+      if (record.accountId && originalAccountIdentity(await profiles.requestContext(owner, record.profileId, "zzz")) !== record.accountId) throw new DOMException("panel-original-account-changed", "AbortError");
+      await purpose?.verify(); session.throwIfAborted(); signal.throwIfAborted();
+    };
+    try {
+      await verify();
+      const file = await readZzzPanelOriginal(resources, record.original, atlasPortrait,
+        [galleryDirectory, await retainedGalleryDirectory], async snapshot => {
+          if (profileScope) return;
+          const root = await readSyncedPanelGalleryRoot(undefined, snapshot);
+          if (root) return join(root, "zzz-character");
+        });
+      await verify();
+      if (!file || context.inlineImageByteLimit !== undefined && file.byteLength > context.inlineImageByteLimit) return;
+      return { type: "image" as const, file };
+    } catch { return sharedCommand ? undefined : $t("panel-command.text_68c18e077a"); }
+  }
+
   async function originalPicture(context: PanelContext, qq: string, resources: string | undefined, sharedCommand: boolean) {
     const session = profileScope?.signal ?? (context.message_type === "group" ? context.groupOriginalSignal : context.privateCredentialSignal);
     if (sharedCommand && (!session || session.aborted)) return;
@@ -230,19 +285,7 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
           quote.message.filter(part => part.type === "image").length !== 1)) {
         return missing;
       }
-      await verifyRole(record.ownerQQ ?? qq, record.profileId, record);
-      if (record.accountId && originalAccountIdentity(await profiles.requestContext(record.ownerQQ ?? qq, record.profileId, "zzz")) !== record.accountId) return missing;
-      if (session?.aborted) return missing;
-      const file = await readZzzPanelOriginal(resources, record.original, atlasPortrait,
-        [galleryDirectory, await retainedGalleryDirectory], async snapshot => {
-          if (profileScope) return;
-          const root = await readSyncedPanelGalleryRoot(undefined, snapshot);
-          if (root) return join(root, "zzz-character");
-        });
-      await verifyRole(record.ownerQQ ?? qq, record.profileId, record);
-      if (record.accountId && originalAccountIdentity(await profiles.requestContext(record.ownerQQ ?? qq, record.profileId, "zzz")) !== record.accountId) return missing;
-      if (!file || session?.aborted) return missing;
-      return { type: "image" as const, file };
+      return await readOriginalRecord(record, context, qq, resources, sharedCommand);
     } catch {
       if (signal.aborted && !sharedCommand) return [];
       return missing;
@@ -275,9 +318,10 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
   }
 
   const handle = async (command: NonNullable<ReturnType<typeof zzzPanelCommand>>, context: PanelContext) => {
-    const user = profileScope ? ZzzBusinessOwner(context, profiles) : ["list", "detail", "showcase-detail", "damage", "proficiency"].includes(command.kind)
+    const opaqueDelegation = isZzzScopedDelegatedPanelQuery(context, profileScope, command);
+    const user = profileScope ? opaqueDelegation ? profileScope.owner : ZzzBusinessOwner(context, profiles) : ["list", "detail", "showcase-detail", "damage", "proficiency"].includes(command.kind)
       ? panelQueryUser(context) : context.user_id;
-    if ((context.message_type !== "group" && context.message_type !== "private") || (context.isDelegated && !(delegatedPanelOriginalGrant(context) && ["detail", "showcase-detail"].includes(command.kind))) ||
+    if ((context.message_type !== "group" && context.message_type !== "private") || (context.isDelegated && !opaqueDelegation && !(delegatedPanelOriginalGrant(context) && ["detail", "showcase-detail"].includes(command.kind))) ||
         (!profileScope && (typeof user !== "number" || !Number.isSafeInteger(user) || user < 1)) || !user) {
       if (command.kind === "original" && command.sharedCommand) return;
       return $t("panel-command.text_b669aaeb8f");
@@ -294,19 +338,22 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
       const region = zzzPanelRegion(role.uid, role.region, role.gameBiz);
       if (!region) return $t("panel-command.text_3c2fdabb7d");
       const identity = { qq, uid: role.uid, region };
+      if (opaqueDelegation && !matchesQqBotDelegatedOriginalBinding(context, { game: "zzz", owner: qq, profileId, uid: role.uid, region, gameBiz: role.gameBiz })) return;
       const display: GameRole = { ...role, region };
       const { inlineImageByteLimit } = context;
       const theme = { qq, signal, legacyResources: resources, atlasPortrait, inlineImageByteLimit };
       const grant = delegatedPanelOriginalGrant(context);
-      const delegatedAccount = grant ? originalAccountIdentity(await profiles.requestContext(qq, profileId, 'zzz')) : undefined;
+      const delegatedAccount = grant || opaqueDelegation ? originalAccountIdentity(await profiles.requestContext(qq, profileId, 'zzz')) : undefined;
       const sameRole = async () => {
         await verifyRole(qq, profileId, identity);
-        if (grant && (!delegatedPanelOriginalGrant(context) || !delegatedAccount ||
+        if (opaqueDelegation && !matchesQqBotDelegatedOriginalBinding(context, { game: "zzz", owner: qq, profileId, uid: identity.uid, region, gameBiz: role.gameBiz })) throw new ProfileError("changed", $t("panel-command.text_9cf98a9cde"));
+        if ((grant || opaqueDelegation) && (!(opaqueDelegation ? matchesQqBotDelegatedExecution(context) : delegatedPanelOriginalGrant(context)) || !delegatedAccount ||
             originalAccountIdentity(await profiles.requestContext(qq, profileId, 'zzz')) !== delegatedAccount)) {
           throw new ProfileError('changed', $t('panel-command.text_9cf98a9cde'));
         }
       };
 
+      if (opaqueDelegation) await sameRole();
       if (command.kind === "proficiency") {
         const local = command.showcase ? [] : await archive.read(identity);
         const rows = local.length ? local : await showcaseArchive.read(identity);
@@ -352,7 +399,7 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
         const damage = command.kind === "damage" ? await readDamage(row, damageResources, command.skill) : undefined;
         const damageSummary = command.kind === "damage" ? undefined :
           await readDamage.summary(row, damageResources).catch(() => undefined);
-        const { png, original } = await renderZzzPanelDetail(row, identity.uid, {
+        const { png, original } = await renderDetail(row, identity.uid, {
           ...theme, ...portraitOptions, showcase: !privateIds.has(row.id), damage, damageSummary, profileId,
         });
         await sameRole();
@@ -362,6 +409,14 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
           type: profileScope ? "protocol-delivery" as const : "delivery" as const, message,
           async onDelivered(id: number | ProtocolDeliveredReceipt) {
             await sameRole();
+            if (opaqueDelegation) {
+              if (typeof id !== "object" || !delegatedAccount) return;
+              const record: BoundOriginalRecord = { owner: qq, profileId, uid: identity.uid, region, gameBiz: role.gameBiz,
+                accountId: delegatedAccount, original, expiresAt: Date.now() + 10_800_000 };
+              await registerQqBotDelegatedOriginal(context, id, { game: "zzz", owner: qq, profileId, uid: identity.uid, region, gameBiz: role.gameBiz },
+                async purposeContext => readOriginalRecord(record, purposeContext, qq, resources), { lifetimeMs: 10_800_000 });
+              return;
+            }
             const grant = delegatedPanelOriginalGrant(context);
             const accountId = grant ? delegatedAccount : undefined;
             if (grant && !accountId) return;

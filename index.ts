@@ -51,7 +51,7 @@ import type { ZzzPanelRankRoleReader } from "./panel-rank-identity.ts";
 import { createZzzPanelRanks } from "./panel-rank.ts";
 import { createZzzShowcaseClient } from "./enka-showcase.ts";
 import { zzzPanelRankCommand } from "./panel-rank-model.ts";
-import { createZzzPanelCommands, zzzPanelCommand, zzzPanelCommandHint } from "./panel-command.ts";
+import { createZzzPanelCommands, isZzzScopedDelegatedPanelQuery, zzzPanelCommand, zzzPanelCommandHint } from "./panel-command.ts";
 import { zzzPanelIntervalCommand } from "./panel-interval-command.ts";
 import { createZzzPoolHistory, zzzPoolHistoryCommand } from "./pool-history.ts";
 import { createZzzCurrentPool, zzzCurrentPoolCommand } from "./current-pool.ts";
@@ -135,7 +135,7 @@ interface GachaContext extends Omit<ZzzRoleGalleryContext, "forward">, OwnOperat
   reply(...args: Parameters<MessageEvent["reply"]>): unknown;
 }
 
-export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderRuntime, hoyoTransport = fetch, profileScope, groupProfiles }: {
+export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderRuntime, hoyoTransport = fetch, profileScope, groupProfiles, zzzPanelRenderer }: {
   signal: AbortSignal;
   lockFile: Parameters<typeof createZzzTuningSync>[3];
   zzzPanelRankRoles?: ZzzPanelRankRoleReader;
@@ -143,6 +143,7 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
   hoyoTransport?: Parameters<typeof createProfileHoyoClient>[1];
   profileScope?: GameCommandIdentity;
   groupProfiles?: QqBotGroupProfileProvider;
+  zzzPanelRenderer?: Parameters<typeof createZzzPanelCommands>[5];
 }) {
   if (profileScope) signal = AbortSignal.any([signal, profileScope.signal]);
   const profiles = profileScope?.store ?? createProfileStore(Bun.env.LOTUS_PROFILE_DIR || undefined);
@@ -163,7 +164,7 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
   const reminder = createZzzChallengeReminders(profiles, client, signal);
   const requestShowcase = createZzzShowcaseClient();
   const opaquePanelRanks = scopedIdentity && groupProfiles ? createOpaqueZzzPanelRanks(scopedIdentity, groupProfiles, signal, requestShowcase) : undefined;
-  const panelCommands = createZzzPanelCommands(profiles, client, lockFile, signal, requestShowcase);
+  const panelCommands = createZzzPanelCommands(profiles, client, lockFile, signal, requestShowcase, zzzPanelRenderer);
   const panelRanks = createZzzPanelRanks(profiles, zzzPanelRankRoles ?? client.openHoYoLabZzzCheckin, signal, requestShowcase,
     { renderStrongest: panelCommands.renderPublic, official: createZzzCachedGroupPanels(profiles, client, lockFile) });
   const roleAliases = createZzzRoleAliasCommands(signal, profileScope);
@@ -699,7 +700,11 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
       return [];
     },
     async fallback(_message: string, context: GachaContext) {
-      if (profileScope && ZzzBusinessOwner(context, profiles) !== profileScope.owner) return;
+      if (profileScope && ZzzBusinessOwner(context, profiles) !== profileScope.owner) {
+        const panel = zzzPanelCommand(context.normalizedMessage, context.message_type === "group");
+        if (!panel || !isZzzScopedDelegatedPanelQuery(context, ZzzBusinessScope(profiles), panel)) return;
+        return panelCommands(panel, context);
+      }
       const recallSetting = recall.setting(context.normalizedMessage, context);
       if (recallSetting !== undefined) return recallSetting;
       const inventoryRequest = zzzInventoryCommand.exec(context.normalizedMessage);
