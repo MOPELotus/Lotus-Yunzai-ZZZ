@@ -1,3 +1,5 @@
+import { ZzzBusinessArchiveOptions } from "./business-identity.ts";
+import type { GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -70,6 +72,7 @@ function managedRows(value: unknown, identity: PanelIdentity) {
 
 export function createZzzPanelStorage(acquireLock: AcquireRoleArchiveLock, options: {
   readonly legacy?: string;
+  readonly profileScope?: GameCommandIdentity;
   readonly managed?: string;
 } = {}) {
   const legacy = options.legacy || Bun.env.LOTUS_ZZZ_LEGACY_DATA_DIR || legacyDirectory;
@@ -77,10 +80,11 @@ export function createZzzPanelStorage(acquireLock: AcquireRoleArchiveLock, optio
   function archive(identity: PanelIdentity) {
     if (zzzPanelRegion(identity.uid, identity.region, "") !== identity.region) throw new Error($t("panel-storage.text_df50ee74d8"));
     return createRoleJsonArchive(join(managed, identity.region), acquireLock, {
-      subject: $t("panel-storage.text_ce4af56042"), lockSuffix: "panel", maxBytes: maximumBytes, rejectNull: true,
+      ...ZzzBusinessArchiveOptions(options.profileScope), subject: $t("panel-storage.text_ce4af56042"), lockSuffix: "panel", maxBytes: maximumBytes, rejectNull: true,
     });
   }
   async function oldRows({ uid, region }: PanelIdentity) {
+    if (options.profileScope) return [];
     // The original CN route used only prod_gf_cn. Raw UID-only archives cannot identify a channel account.
     if (region === "prod_qd_cn") return [];
     const data = await readPanelJson(legacy, `panel/${uid}.json`);
@@ -106,13 +110,13 @@ export function createZzzPanelStorage(acquireLock: AcquireRoleArchiveLock, optio
 }
 
 export function createZzzShowcaseStorage(acquireLock: AcquireRoleArchiveLock,
-  directory = Bun.env.LOTUS_ZZZ_SHOWCASE_DIR || showcaseDirectory) {
+  directory = Bun.env.LOTUS_ZZZ_SHOWCASE_DIR || showcaseDirectory, profileScope?: GameCommandIdentity) {
   function archive(identity: PanelIdentity) {
     if (zzzPanelRegion(identity.uid, identity.region, "") !== identity.region) {
       throw new Error($t("panel-storage.text_6e07a09a7d"));
     }
     return createRoleJsonArchive(join(directory, identity.region), acquireLock, {
-      subject: $t("panel-storage.text_b5ba4f7400"), lockSuffix: "showcase", maxBytes: maximumBytes, rejectNull: true,
+      ...ZzzBusinessArchiveOptions(profileScope), subject: $t("panel-storage.text_b5ba4f7400"), lockSuffix: "showcase", maxBytes: maximumBytes, rejectNull: true,
     });
   }
   function snapshot(value: unknown, identity: PanelIdentity) {

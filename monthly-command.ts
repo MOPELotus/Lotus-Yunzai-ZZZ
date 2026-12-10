@@ -1,3 +1,4 @@
+import { ZzzBusinessOwner, ZzzBusinessScope } from "./business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -10,7 +11,7 @@ import { createZzzMonthlyArchive } from "./monthly-archive.ts";
 import { renderZzzMonthly, zzzMonthlyPageSize, zzzMonthlyText } from "./monthly-card.ts";
 import { zzzMonthlyDate } from "./monthly-model.ts";
 import { zzzCommandProfileSuffix } from "./profile-command.ts";
-import { ownOperationSession, type OwnOperationContext } from "../../lib/own-operation-session.ts";
+import { ownBusinessOperationSession, type OwnOperationContext } from "../../lib/own-operation-session.ts";
 
 export const zzzMonthlyCommand = /^#绝区零(?:monthly|菲林|邦布券|收入|月报)(?:(统计)|(?:(\d{4})年)?(?:(\d{1,2}|上)月)?)\s*([1-9]\d{0,2})?(?:\s*页\s*([1-9]\d{0,5}))?$/iu;
 
@@ -44,9 +45,9 @@ export function createZzzMonthlyCommands(profiles: ReturnType<typeof createProfi
   return async function monthly(context: Context, profileId: number, options: {
     readonly collect: boolean; readonly year?: string; readonly month?: string; readonly page?: number;
   }) {
-    const user = context.user_id;
+    const user = ZzzBusinessOwner(context, profiles);
     if ((context.message_type !== "private" && context.message_type !== "group") || context.isDelegated ||
-        typeof user !== "number" || !Number.isSafeInteger(user) || user < 1) {
+        !user) {
       return $t("monthly-command.text_43ad6fbdf0");
     }
     const command = $t("monthly-command.text_79ec8e7e87", { "value1": zzzCommandProfileSuffix(profileId) });
@@ -70,8 +71,8 @@ export function createZzzMonthlyCommands(profiles: ReturnType<typeof createProfi
       const international = overseas ? await profiles.internationalRoleContext(qq, profileId, "zzz") : undefined;
       if (!source && !international) return $t("monthly-command.text_65d5ab8c31", { "profileId": profileId });
       if (overseas) {
-        const groupSession = context.message_type === "group" ? ownOperationSession(context) : undefined;
-        const connection = groupSession?.signal ?? (context.message_type === "private" ? context.privateCredentialSignal : undefined);
+        const groupSession = context.message_type === "group" ? ownBusinessOperationSession(context) : undefined;
+        const connection = ZzzBusinessScope(profiles)?.signal ?? groupSession?.signal ?? (context.message_type === "private" ? context.privateCredentialSignal : undefined);
         if (!connection) {
           return $t("monthly-command.text_ed03fece62");
         }

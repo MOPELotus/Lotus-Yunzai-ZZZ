@@ -1,3 +1,4 @@
+import { ZzzBusinessOwner, ZzzBusinessScope } from "./business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -14,7 +15,7 @@ const usage = $t("tuning-inventory-command.text_6c985534ba");
 export const zzzInventoryCommand = /^#*(?:(?:绝区零|zzz)?母带|(?:绝区零|zzz)(?:存货|存量|囤货))\s*([1-9]\d{0,2})?$/iu;
 const localTheme = builtinResourceDirectory("games/zzz-inventory");
 
-type Context = Pick<MessageFallbackContext, "user_id" | "self_id" | "message" | "isDelegated" |
+type Context = Pick<MessageFallbackContext, "profileOwner" | "user_id" | "self_id" | "message" | "isDelegated" |
   "inlineImageByteLimit" | "privateCredentialSignal" | "groupActivitySignal"> & { readonly message_type?: string };
 
 export function createZzzInventoryQuery(
@@ -25,11 +26,12 @@ export function createZzzInventoryQuery(
 ) {
   return async (profileId: number, context: Context) => {
     if (lifetime.aborted) return;
-    const { user_id: user, self_id: bot, message_type, message } = context;
-    const connection = message_type === "group" ? context.groupActivitySignal
-      : message_type === "private" ? context.privateCredentialSignal : undefined;
-    if (!connection || context.isDelegated || !bot || !Number.isSafeInteger(bot) || bot < 1 ||
-        !user || !Number.isSafeInteger(user) || user < 1 || user === bot) {
+    const { self_id: bot, message_type, message } = context;
+    const user = ZzzBusinessOwner(context, profiles);
+    const scope = ZzzBusinessScope(profiles);
+    const connection = scope?.signal ?? (message_type === "group" ? context.groupActivitySignal
+      : message_type === "private" ? context.privateCredentialSignal : undefined);
+    if (!connection || context.isDelegated || !user || (!scope && (!bot || !Number.isSafeInteger(bot) || bot < 1 || user === String(bot)))) {
       return $t("tuning-inventory-command.text_c088f123b0");
     }
     if (Array.isArray(message) && message.some(segment => segment.type === "at" && String(segment.qq) !== String(bot))) {

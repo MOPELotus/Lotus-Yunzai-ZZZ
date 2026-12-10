@@ -1,3 +1,4 @@
+import type { GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -16,13 +17,13 @@ import { buildZzzSkills, skillKinds, zzzSkillText, type zzzSkillCommand } from "
 
 const atlasRoot = fileURLToPath(new URL("../../data/atlas/", import.meta.url));
 
-export function createZzzSkillReader(signal: AbortSignal) {
+export function createZzzSkillReader(signal: AbortSignal, profileScope?: GameCommandIdentity) {
   const catalog = createAtlasRuntimeCatalog(atlasRoot, Bun.env.LOTUS_ATLAS_DATA_DIR);
   return async ({ name, levels }: NonNullable<ReturnType<typeof zzzSkillCommand>>, {
     resources = zzzResourceDirectory(), inlineImageByteLimit,
   }: { readonly resources?: string; readonly inlineImageByteLimit?: number } = {}) => {
     try {
-      const [snapshot, aliases] = await Promise.all([catalog.read(), readZzzRoleAliases(resources).catch(() => undefined)]);
+      const [snapshot, aliases] = await Promise.all([catalog.read(), readZzzRoleAliases(resources, profileScope).catch(() => undefined)]);
       const matches = findTraditionalEntries(snapshot, zzzRoleAlias(aliases, name) ?? name, "zzz", "character");
       if (matches.length !== 1) return $t("skills-command.text_98c70549e8", { "name": name });
       const { entry } = matches[0]!;

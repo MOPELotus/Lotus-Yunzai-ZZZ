@@ -1,3 +1,6 @@
+import { createScopedZzzReminderWorker } from "./scoped-reminder-runtime.ts";
+import { bindZzzBusinessScope, ZzzBusinessOwner, ZzzBusinessDirectory, ZzzBusinessScope } from "./business-identity.ts";
+import type { GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
 import { withGachaDiagnostics, diagnoseGachaFailure, gachaDiagnosticStage, observeGachaTransport } from '../../packages/hoyo-client/gacha-diagnostics.ts';
 import { splitGachaPoolPages } from "../../lib/gacha-pool-pages.ts";
 import { gachaImageReply } from "../../lib/gacha-image-reply.ts";
@@ -22,7 +25,7 @@ import { buildZzzLegacyDetail } from "./gacha-legacy-detail.ts";
 import { createZzzLinkHistory, mergeZzzLegacyWithLinked } from "./gacha-link-history.ts";
 import { createZzzGachaLinkSession } from "./gacha-link-session.ts";
 import { ImageSizeLimitError } from "@lotus-yunzai/skia";
-import { ownOperationSession, type OwnOperationContext } from "../../lib/own-operation-session.ts";
+import { ownBusinessOperationSession, type OwnOperationContext } from "../../lib/own-operation-session.ts";
 import { zzzRegionName } from "./card-theme.ts";
 import { ZzzInlineImageLimitError } from "./challenge-card.ts";
 import { renderZzzClimbingTower, zzzClimbingTowerText } from "./climbing-tower-card.ts";
@@ -94,13 +97,13 @@ const help = [
   $t("index.text_9512bae9c6"),
   $t("index.text_874cda5a44"),
 ].join("\n");
-const historyDirectory = fileURLToPath(new URL("../../data/zzzTuningStats/", import.meta.url));
-const legacyHistoryDirectory = fileURLToPath(new URL("../../data/zzzGachaJson/", import.meta.url));
-const linkHistoryDirectory = fileURLToPath(new URL("../../data/zzzGachaRows/", import.meta.url));
+const defaultHistoryDirectory = fileURLToPath(new URL("../../data/zzzTuningStats/", import.meta.url));
+const defaultLegacyHistoryDirectory = fileURLToPath(new URL("../../data/zzzGachaJson/", import.meta.url));
+const defaultLinkHistoryDirectory = fileURLToPath(new URL("../../data/zzzGachaRows/", import.meta.url));
 const retiredData = ["Lotus-Plugin", "Lotus-ReFactor"].flatMap(name => [
   `../${name}/data/`, `../../data/legacy-game-history/${name}/`,
 ].map(path => new URL(path, import.meta.url)));
-const monthlyDirectory = fileURLToPath(new URL("../../data/zzzMonthly/", import.meta.url));
+const defaultMonthlyDirectory = fileURLToPath(new URL("../../data/zzzMonthly/", import.meta.url));
 const monthlyLegacyDirectories = ["../../data/ZZZ-Plugin/monthly/", "../ZZZ-Plugin/data/monthly/"]
   .map(path => fileURLToPath(new URL(path, import.meta.url)));
 const flatLegacyDirectories = ["../../data/ZZZ-Plugin/gacha/", "../ZZZ-Plugin/data/gacha/"]
@@ -128,34 +131,41 @@ interface GachaContext extends Omit<ZzzRoleGalleryContext, "forward">, OwnOperat
   reply(...args: Parameters<MessageEvent["reply"]>): unknown;
 }
 
-export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderRuntime, hoyoTransport = fetch }: {
+export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderRuntime, hoyoTransport = fetch, profileScope }: {
   signal: AbortSignal;
   lockFile: Parameters<typeof createZzzTuningSync>[3];
   zzzPanelRankRoles?: ZzzPanelRankRoleReader;
   zzzReminderRuntime?: ZzzReminderRuntime;
   hoyoTransport?: Parameters<typeof createProfileHoyoClient>[1];
+  profileScope?: GameCommandIdentity;
 }) {
-  const profiles = createProfileStore(Bun.env.LOTUS_PROFILE_DIR || undefined);
+  if (profileScope) signal = AbortSignal.any([signal, profileScope.signal]);
+  const profiles = profileScope?.store ?? createProfileStore(Bun.env.LOTUS_PROFILE_DIR || undefined);
+  bindZzzBusinessScope(profiles, profileScope);
+  const historyDirectory = ZzzBusinessDirectory(profiles, "tuning", defaultHistoryDirectory);
+  const legacyHistoryDirectory = ZzzBusinessDirectory(profiles, "legacy-disabled", defaultLegacyHistoryDirectory);
+  const linkHistoryDirectory = ZzzBusinessDirectory(profiles, "gacha-rows", defaultLinkHistoryDirectory);
+  const monthlyDirectory = ZzzBusinessDirectory(profiles, "monthly", defaultMonthlyDirectory);
   const client = createProfileHoyoClient(profiles, hoyoTransport);
   const inventory = createZzzInventoryQuery(profiles, client, signal);
-  const legacyMonthly = Bun.env.LOTUS_ZZZ_LEGACY_MONTHLY_DIR?.trim();
+  const legacyMonthly = profileScope ? undefined : Bun.env.LOTUS_ZZZ_LEGACY_MONTHLY_DIR?.trim();
   const monthly = createZzzMonthlyCommands(profiles, client,
-    createZzzMonthlyArchive(monthlyDirectory, legacyMonthly ? [legacyMonthly] : monthlyLegacyDirectories, lockFile), signal);
+    createZzzMonthlyArchive(monthlyDirectory, profileScope ? [] : legacyMonthly ? [legacyMonthly] : monthlyLegacyDirectories, lockFile, profileScope), signal);
   const challengeRanks = createZzzChallengeRanks(profiles, signal, client);
   const reminder = createZzzChallengeReminders(profiles, client, signal);
   const requestShowcase = createZzzShowcaseClient();
   const panelCommands = createZzzPanelCommands(profiles, client, lockFile, signal, requestShowcase);
   const panelRanks = createZzzPanelRanks(profiles, zzzPanelRankRoles ?? client.openHoYoLabZzzCheckin, signal, requestShowcase,
     { renderStrongest: panelCommands.renderPublic, official: createZzzCachedGroupPanels(profiles, client, lockFile) });
-  const roleAliases = createZzzRoleAliasCommands(signal);
-  const roleGallery = createZzzRoleGallery(signal);
-  const recall = createZzzRecallSettings(signal);
-  const cinema = createZzzCinema(signal);
-  const skills = createZzzSkillReader(signal);
-  const poolHistory = createZzzPoolHistory(signal);
+  const roleAliases = createZzzRoleAliasCommands(signal, profileScope);
+  const roleGallery = createZzzRoleGallery(signal, profileScope);
+  const recall = createZzzRecallSettings(signal, undefined, undefined, profileScope);
+  const cinema = createZzzCinema(signal, profileScope);
+  const skills = createZzzSkillReader(signal, profileScope);
+  const poolHistory = createZzzPoolHistory(signal, undefined, undefined, profileScope);
   const currentPool = createZzzCurrentPool(signal);
   const sync = createZzzTuningSync(profiles, client, historyDirectory, lockFile,
-    retiredData.map(directory => fileURLToPath(new URL("zzzTuningStats/", directory))));
+    profileScope ? [] : retiredData.map(directory => fileURLToPath(new URL("zzzTuningStats/", directory))));
   const syncOfficial = createGachaUpdater((qq, profileId, workflow?: AbortSignal) =>
     sync.sync(qq, profileId, { signal: workflow ? AbortSignal.any([signal, workflow]) : signal }));
   async function gachaUpdate(qq: string, profileId: number, notify?: () => unknown, _isDelegated?: boolean, workflow?: AbortSignal) {
@@ -169,11 +179,11 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
     return syncOfficial(qq, profileId, notify, workflow);
     });
   }
-  const legacyOverride = Bun.env.LOTUS_ZZZ_LEGACY_HISTORY_DIR;
-  const legacySources = legacyOverride ? [] : retiredData.map(directory => fileURLToPath(new URL("zzzGachaJson/", directory)));
-  const readLegacy = (qq: string, uid: string) =>
+  const legacyOverride = profileScope ? undefined : Bun.env.LOTUS_ZZZ_LEGACY_HISTORY_DIR;
+  const legacySources = profileScope || legacyOverride ? [] : retiredData.map(directory => fileURLToPath(new URL("zzzGachaJson/", directory)));
+  const readLegacy = (qq: string, uid: string) => profileScope ? Promise.resolve(undefined) :
     readZzzLegacyGachaSources(legacyOverride || legacyHistoryDirectory, legacySources, qq, uid);
-  const linkHistory = createZzzLinkHistory(linkHistoryDirectory, lockFile);
+  const linkHistory = createZzzLinkHistory(linkHistoryDirectory, lockFile, profileScope);
   const syncInternational = createGachaUpdater(async (qq, profileId, workflow?: AbortSignal) => {
     const active = workflow ? AbortSignal.any([signal, workflow]) : signal;
     const source = await profiles.requestSelectedContext(qq, profileId, "zzz");
@@ -209,10 +219,15 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
     return result.url.href;
   });
   const linkSession = createZzzGachaLinkSession({
+    resolveOwner: context => {
+      const owner = ZzzBusinessOwner(context, profiles);
+      if (!owner || !profileScope || !context.profileOwner) return;
+      return { owner, scopeKey: context.profileOwner.conversationKey, signal: profileScope.signal, verify: profileScope.verify };
+    },
     signal,
     savedRole: (qq, profileId) => profiles.savedRole(qq, profileId, "zzz"),
     async importLink(qq, profileId, link, verifyProfile) {
-      const snapshot = await readZzzGachaLink(link, fetch, { signal }, verifyProfile);
+      const snapshot = await readZzzGachaLink(link, observeGachaTransport(hoyoTransport ?? fetch), { signal }, verifyProfile);
       const identity = { qq, uid: snapshot.uid, region: snapshot.region };
       const legacy = await readLegacy(qq, identity.uid);
       mergeZzzLegacyWithLinked(legacy, snapshot);
@@ -226,9 +241,9 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
   });
 
   async function gameRecord(context: GachaContext, profileId: number, buddyOnly = false) {
-    const { user_id: user } = context;
+    const user = ZzzBusinessOwner(context, profiles);
     if ((context.message_type !== "private" && context.message_type !== "group") ||
-        typeof user !== "number" || !Number.isSafeInteger(user) || user < 1) {
+        !user) {
       return $t("index.text_066ab2246e");
     }
     const qq = String(user);
@@ -237,8 +252,8 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
     let activeSignal = signal;
     if (buddyOnly) {
       const bot = context.self_id;
-      const connection = context.message_type === "group" ? context.groupActivitySignal : context.privateCredentialSignal;
-      if (!connection || context.isDelegated || !bot || !Number.isSafeInteger(bot) || bot < 1 || user === bot) {
+      const connection = profileScope?.signal ?? (context.message_type === "group" ? context.groupActivitySignal : context.privateCredentialSignal);
+      if (!connection || context.isDelegated || (!profileScope && (!bot || !Number.isSafeInteger(bot) || bot < 1 || user === String(bot)))) {
         return $t("index.text_2d7ab0ec89");
       }
       if (context.message?.some(segment => segment.type === "at" && String(segment.qq) !== String(bot))) {
@@ -266,8 +281,8 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
         const international = await profiles.internationalRoleContext(qq, profileId, "zzz");
         if (!source && !international) return $t("index.text_f4a9dc8367", { "profileId": profileId });
         if (buddyOnly) return $t("index.text_267a24063f");
-        const groupSession = context.message_type === "group" ? ownOperationSession(context) : undefined;
-        const connection = groupSession?.signal ?? (context.message_type === "private" ? context.privateCredentialSignal : undefined);
+        const groupSession = context.message_type === "group" ? ownBusinessOperationSession(context) : undefined;
+        const connection = profileScope?.signal ?? groupSession?.signal ?? (context.message_type === "private" ? context.privateCredentialSignal : undefined);
         if (context.isDelegated || !connection) {
           return $t("index.text_04cb51c45a");
         }
@@ -313,9 +328,9 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
   }
 
   async function zenkov(context: GachaContext, profileId: number, kind: ZzzZenkovMode, page?: number) {
-    const user = context.user_id;
+    const user = ZzzBusinessOwner(context, profiles);
     if ((context.message_type !== "private" && context.message_type !== "group") || context.isDelegated ||
-        typeof user !== "number" || !Number.isSafeInteger(user) || user < 1) {
+        !user) {
       return $t("index.text_df04936c91");
     }
     const qq = String(user);
@@ -359,9 +374,9 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
   }
 
   async function exploration(context: GachaContext, profileId: number, page?: number) {
-    const user = context.user_id;
+    const user = ZzzBusinessOwner(context, profiles);
     if ((context.message_type !== "private" && context.message_type !== "group") || context.isDelegated ||
-        typeof user !== "number" || !Number.isSafeInteger(user) || user < 1) {
+        !user) {
       return $t("index.text_ed7861cc60");
     }
     const qq = String(user);
@@ -434,10 +449,10 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
     const name = { shiyu: $t("index.text_f718dc4321"), deadly: $t("index.text_4b7b8e83d9"), holoBoss: $t("index.text_29e80a0630"), voidFront: $t("index.text_86bf7c9458"),
       climbingTower: $t("index.text_16a75e0027"), ...zzzHollowTitles }[mode];
     const personalHollow = mode === "withered" || mode === "lost";
-    const { user_id: user } = context;
+    const user = ZzzBusinessOwner(context, profiles);
     if ((context.message_type !== "private" && context.message_type !== "group") ||
         ((mode === "holoBoss" || mode === "voidFront" || mode === "climbingTower" || personalHollow) && context.isDelegated) ||
-        typeof user !== "number" || !Number.isSafeInteger(user) || user < 1) {
+        !user) {
       return $t("index.text_20072b851c", { "name": name });
     }
     const qq = String(user);
@@ -553,7 +568,7 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
     if (reply !== undefined) await sendCommandReply({ forward,
       reply: async (content, quote, opts) => (await context.reply(content, quote, { ...opts, onDelivered: async id => {
         delivered = true; await opts?.onDelivered?.(id);
-      } })) !== false,
+      }, onProtocolDelivered: async receipt => { delivered = true; await opts?.onProtocolDelivered?.(receipt); } })) !== false,
     }, reply);
     return delivered;
   }
@@ -562,7 +577,7 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
     const { qq, role } = source;
     const identity = zzzTuningProfile(source);
     const { uid, region } = identity;
-    const connection = context.message_type === "group" ? context.groupActivitySignal : context.privateCredentialSignal;
+    const connection = profileScope?.signal ?? (context.message_type === "group" ? context.groupActivitySignal : context.privateCredentialSignal);
     const active = connection ? AbortSignal.any([signal, connection]) : signal;
     const selected = () => profiles.requestSelectedContext(qq, profileId, "zzz").catch(() => undefined);
     const cached = await sync.read(qq, { uid, region });
@@ -584,7 +599,7 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
     if (!inventory) return [];
     const latest = await selected();
     if (active.aborted || !sameZzzTuningProfile(latest, identity, live.revision)) return [];
-    return context.message_type === "group" ? [{ type: "at" as const, qq }, inventory] : inventory;
+    return !profileScope && context.message_type === "group" ? [{ type: "at" as const, qq }, inventory] : inventory;
   }
 
   async function view(qq: string, profileId: number, context: GachaContext, linkedOnly: boolean, pool?: string) {
@@ -629,10 +644,10 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
       ]);
       let legacy = scoped;
       let flatRevision: string | undefined;
-      if (!scoped && !legacyOverride) {
+      if (!profileScope && !scoped && !legacyOverride) {
         const revision = await flatArchiveRevision();
         if (revision) {
-          legacy = await readZzzFlatLegacyGacha(flatLegacyDirectories, uid);
+          legacy = profileScope ? undefined : await readZzzFlatLegacyGacha(flatLegacyDirectories, uid);
           if (legacy) flatRevision = revision;
         }
       }
@@ -657,22 +672,25 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
     }
   }
 
-  const stopReminders = zzzReminderRuntime && startZzzChallengeReminders(profiles, client, zzzReminderRuntime, signal);
+  const stopReminders = !profileScope && zzzReminderRuntime && startZzzChallengeReminders(profiles, client, zzzReminderRuntime, signal);
   const cacheSignal = zzzReminderRuntime ? AbortSignal.any([signal, zzzReminderRuntime.disconnect]) : signal;
   const refreshPanelCache = createZzzPanelCacheRefresh(profiles, client, lockFile, cacheSignal);
-  const stopPanelCache = zzzReminderRuntime?.registerPanelCacheTask?.(refreshPanelCache);
-  const dispose = async () => { await Promise.all([stopReminders?.(), stopPanelCache?.()]); };
+  const stopPanelCache = !profileScope && zzzReminderRuntime?.registerPanelCacheTask?.(refreshPanelCache);
+  const dispose = async () => { await Promise.all([stopReminders && stopReminders(), stopPanelCache && stopPanelCache()]); };
   return {
     commands: {},
+    protocolTasks: profileScope?.kind === "qqbot" ? { "zzz-reminder": createScopedZzzReminderWorker(profileScope as import("../../lib/scoped-business-identity.ts").ScopedBusinessIdentity, profiles, client, ZzzBusinessDirectory(profiles, "reminders.json", "")) } : undefined,
     dispose,
     gachaUpdate,
-    fallbackFeatures(context: Pick<GachaContext, "normalizedMessage">) {
+    fallbackFeatures(context: Pick<GachaContext, "normalizedMessage" | "profileOwner" | "user_id">) {
+      if (profileScope && ZzzBusinessOwner(context, profiles) !== profileScope.owner) return [];
       const command = context.normalizedMessage.replace(legacyPrefix, "#绝区零");
       if ([helpCommand, generateLinkCommand, linkCommand, updateCommand, linkedViewCommand, viewCommand, zzzInventoryCommand].some(rule => rule.test(command)) ||
           command.trim() === "取消" || isZzzGachaLinkMessage(command)) return [$t("index.text_5f636b7036")];
       return [];
     },
     async fallback(_message: string, context: GachaContext) {
+      if (profileScope && ZzzBusinessOwner(context, profiles) !== profileScope.owner) return;
       const recallSetting = recall.setting(context.normalizedMessage, context);
       if (recallSetting !== undefined) return recallSetting;
       const inventoryRequest = zzzInventoryCommand.exec(context.normalizedMessage);
@@ -768,16 +786,16 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
       if (generateLink) {
         const profileId = gameCommandProfileId("zzz", generateLink[1]);
         if (profileId > MAX_PROFILE_ID) return;
-        if (context.message_type !== "private" || !context.self_id || !Number.isSafeInteger(context.self_id) || context.self_id < 1 ||
-            !context.user_id || !Number.isSafeInteger(context.user_id) || context.user_id < 1) {
+        const linkOwner = ZzzBusinessOwner(context, profiles);
+        if (context.message_type !== "private" || !linkOwner || (!profileScope && (!context.self_id || !Number.isSafeInteger(context.self_id) || context.self_id < 1))) {
           return $t("index.text_8260a16f37");
         }
-        const session = context.privateCredentialSignal;
+        const session = profileScope?.signal ?? context.privateCredentialSignal;
         if (context.isDelegated || !session) return $t("index.text_06bcc1352b");
         const active = AbortSignal.any([signal, session]);
         if (active.aborted) return;
         try {
-          const url = await getLink(String(context.user_id), profileId, undefined, active);
+          const url = await getLink(linkOwner, profileId, undefined, active);
           if (!active.aborted) return url ?? $t("index.text_0b45b96b8f");
         } catch (error) {
           if (active.aborted) return;
@@ -810,8 +828,8 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
       if (!matched) return;
       const profileId = gameCommandProfileId("zzz", viewing && !update && !linkedOnly ? viewing[2] : matched[1]);
       if (profileId > MAX_PROFILE_ID) return;
-      const { user_id } = context;
-      if (typeof user_id !== "number" || !Number.isSafeInteger(user_id) || user_id < 1) {
+      const user_id = ZzzBusinessOwner(context, profiles);
+      if (!user_id) {
         return $t("index.text_af07d075a4");
       }
       const qq = String(user_id);

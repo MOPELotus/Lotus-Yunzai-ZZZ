@@ -1,3 +1,8 @@
+import { readScopedZzzPanelSettings } from "./scoped-panel-settings.ts";
+import type { ProtocolDeliveredReceipt } from "../../lib/messages.ts";
+import type { ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
+import type { ProtocolIncomingMessage } from "../../lib/adapters/optional-protocol.ts";
+import { ZzzBusinessOwner, ZzzBusinessScope, ZzzBusinessDirectory, ZzzBusinessOwnContext } from "./business-identity.ts";
 import { delegatedPanelOriginalGrant, type DelegatedPanelOriginalContext } from '../../lib/delegated-panel-original.ts';
 import { previewRedeemIdentity } from '../../packages/hoyo-client/redeem-submit.ts';
 import { panelQueryUser } from "../../lib/panel-query-target.ts";
@@ -146,6 +151,8 @@ export function parseZzzPanelConfig(inherited: Json) {
 }
 
 interface PanelContext extends DelegatedPanelOriginalContext {
+  readonly profileOwner?: ScopedBusinessIdentity;
+  readonly protocolMessage?: ProtocolIncomingMessage;
   readonly adapter?: string;
   readonly inlineImageByteLimit?: number;
   readonly user_id?: number;
@@ -167,16 +174,20 @@ function originalAccountIdentity(source: ProfileRequestContext) {
 
 export function createZzzPanelCommands(profiles: ReturnType<typeof createProfileStore>, client: ReturnType<typeof createProfileHoyoClient>,
   lock: AcquireRoleArchiveLock, signal: AbortSignal, requestShowcase = createZzzShowcaseClient()) {
-  const archive = createZzzPanelStorage(lock);
-  const showcaseArchive = createZzzShowcaseStorage(lock);
+  const profileScope = ZzzBusinessScope(profiles);
+  const archive = createZzzPanelStorage(lock, profileScope ? {
+    managed: ZzzBusinessDirectory(profiles, "panels", ""), legacy: ZzzBusinessDirectory(profiles, "legacy-disabled", ""), profileScope,
+  } : undefined);
+  const showcaseArchive = profileScope ? createZzzShowcaseStorage(lock, ZzzBusinessDirectory(profiles, "showcases", ""), profileScope) : createZzzShowcaseStorage(lock);
   const readDamage = createPanelDamageReader();
+  const localOriginals = new Map<string, { value: string; expires: number }>();
   const originals = createZzzPanelOriginalLedger({
-    async get(key) { return globalThis.redis?.get(key); },
-    async set(key, value, lifetime) { return globalThis.redis?.set(key, value, { EX: lifetime }); },
+    async get(key) { const value = localOriginals.get(key); return profileScope ? value && value.expires > Date.now() ? value.value : null : globalThis.redis?.get(key); },
+    async set(key, value, lifetime) { if (profileScope) { localOriginals.set(key, { value, expires: Date.now() + lifetime * 1000 }); return; } return globalThis.redis?.set(key, value, { EX: lifetime }); },
   }, signal);
   const atlas = createAtlasRuntimeCatalog(atlasRoot, Bun.env.LOTUS_ATLAS_DATA_DIR);
   const atlasPortrait = createZzzAtlasPortraitReader(atlas);
-  const galleryDirectory = join(zzzCharacterGalleryRoot(), "zzz-character");
+  const galleryDirectory = profileScope ? ZzzBusinessDirectory(profiles, "gallery/zzz-character", "") : join(zzzCharacterGalleryRoot(), "zzz-character");
   const retainedGalleryDirectory = retainedPanelGalleryDirectory("zzz");
   const portraitOptions = {
     atlasPortrait, galleryDirectory, retainedGalleryDirectory,
@@ -199,22 +210,23 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
   }
 
   async function originalPicture(context: PanelContext, qq: string, resources: string | undefined, sharedCommand: boolean) {
-    const session = context.message_type === "group" ? context.groupOriginalSignal : context.privateCredentialSignal;
+    const session = profileScope?.signal ?? (context.message_type === "group" ? context.groupOriginalSignal : context.privateCredentialSignal);
     if (sharedCommand && (!session || session.aborted)) return;
     const sources = context.message?.filter(part => part.type === "reply");
     const sourceId = sources?.[0]?.id;
-    if (context.reply_id === undefined || !context.lookupReply || sources?.length !== 1 ||
+    const reference = profileScope ? context.protocolMessage?.replyTo : context.reply_id;
+    if (profileScope ? !reference : context.reply_id === undefined || !context.lookupReply || sources?.length !== 1 ||
         (typeof sourceId !== "string" && typeof sourceId !== "number") || String(sourceId) !== String(context.reply_id)) {
       return sharedCommand ? undefined : $t("panel-command.text_4cfab4ad85");
     }
     const missing = sharedCommand ? undefined : $t("panel-command.text_68c18e077a");
     if (!session || session.aborted) return missing;
     try {
-      const record = await originals.find(context, context.reply_id);
+      const record = await originals.find(context, reference);
       if (!record || session?.aborted) return missing;
-      const quote = await context.lookupReply();
-      if (!quote || session?.aborted || quote.user_id !== context.self_id ||
-          quote.message.filter(part => part.type === "image").length !== 1) {
+      const quote = profileScope ? undefined : await context.lookupReply!();
+      if (!profileScope && (!quote || session?.aborted || quote.user_id !== context.self_id ||
+          quote.message.filter(part => part.type === "image").length !== 1)) {
         return missing;
       }
       await verifyRole(record.ownerQQ ?? qq, record.profileId, record);
@@ -240,7 +252,7 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
     const missing: string[] = [];
     const [map, aliases, index] = await Promise.all([
       resources ? readPanelJson(resources, "map/PartnerId2Data.json", 8 * 1024 * 1024).catch(() => undefined) : undefined,
-      readZzzRoleAliases(resources).catch(() => undefined),
+      readZzzRoleAliases(resources, profileScope).catch(() => undefined),
       atlas.read().catch(() => undefined),
     ]);
     const entries = Object.entries(object(map));
@@ -261,10 +273,10 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
   }
 
   const handle = async (command: NonNullable<ReturnType<typeof zzzPanelCommand>>, context: PanelContext) => {
-    const user = ["list", "detail", "showcase-detail", "damage", "proficiency"].includes(command.kind)
+    const user = profileScope ? ZzzBusinessOwner(context, profiles) : ["list", "detail", "showcase-detail", "damage", "proficiency"].includes(command.kind)
       ? panelQueryUser(context) : context.user_id;
     if ((context.message_type !== "group" && context.message_type !== "private") || (context.isDelegated && !(delegatedPanelOriginalGrant(context) && ["detail", "showcase-detail"].includes(command.kind))) ||
-        typeof user !== "number" || !Number.isSafeInteger(user) || user < 1) {
+        (!profileScope && (typeof user !== "number" || !Number.isSafeInteger(user) || user < 1)) || !user) {
       if (command.kind === "original" && command.sharedCommand) return;
       return $t("panel-command.text_b669aaeb8f");
     }
@@ -343,10 +355,10 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
         });
         await sameRole();
         const message = { type: "image" as const, file: png };
-        if (!original || context.self_id === undefined) return message;
+        if (!original || (!profileScope && context.self_id === undefined)) return message;
         return {
-          type: "delivery" as const, message,
-          async onDelivered(id: number) {
+          type: profileScope ? "protocol-delivery" as const : "delivery" as const, message,
+          async onDelivered(id: number | ProtocolDeliveredReceipt) {
             await sameRole();
             const grant = delegatedPanelOriginalGrant(context);
             const accountId = grant ? delegatedAccount : undefined;
@@ -404,7 +416,7 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
       if (running.has(key)) return $t("panel-command.text_e24d8a9b63");
       running.add(key);
       try {
-        const { roleInterval } = parseZzzPanelConfig(await readZzzPanelConfigDocument(resources));
+        const { roleInterval } = parseZzzPanelConfig(profileScope ? await readScopedZzzPanelSettings(profileScope) : await readZzzPanelConfigDocument(resources));
         const selected = command.names.length ? await targets(command.names, resources) : undefined;
         if (selected?.missing.length) return $t("panel-command.text_00b8cd9c3d", { "value1": selected.missing.map(name => `【${name}】`).join("") });
         await context.reply(command.names.length ? $t("panel-command.text_a24961be0f", { "value1": command.names.join("、") }) : $t("panel-command.text_5bbc3899a5"));

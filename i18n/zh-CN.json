@@ -1412,7 +1412,10 @@
     "gacha.error.unsupported": "当前游戏版本或所选区服暂不支持",
     "gacha.error.render": "记录图片生成失败，可稍后重新尝试查询本地记录",
     "gacha.error.api-rejected": "官方接口拒绝了本次请求，已记录返回错误码",
-    "gacha.error.unknown": "更新过程未完成，已记录异常诊断信息"
+    "gacha.error.unknown": "更新过程未完成，已记录异常诊断信息",
+    "tuning-result-card.scoped_success": "当前账号 · 档案 {profileId} · UID {uid}",
+    "tuning-result-card.scoped_failure": "当前账号 · 档案 {profileId}\n{reason}",
+    "challenge-reminder.protocol_task_failed": "当前协议暂时无法建立绝区零提醒投递任务，请稍后重试。"
   },
   "parameters": {
     "challenge-rank-card.text_85b772fa7e": {
@@ -2270,6 +2273,14 @@
     },
     "zenkov-card.text_ca88e64e61": {
       "hiddenItems": "卡片中未完全展示的隐藏物品数量"
+    },
+    "tuning-result-card.scoped_success": {
+      "profileId": "档案编号",
+      "uid": "游戏 UID"
+    },
+    "tuning-result-card.scoped_failure": {
+      "profileId": "档案编号",
+      "reason": "失败原因"
     }
   }
 }

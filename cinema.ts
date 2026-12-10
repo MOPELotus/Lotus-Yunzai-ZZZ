@@ -1,3 +1,4 @@
+import type { GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -135,14 +136,14 @@ async function renderCinema(name: string, fullName: string, ranks: Role["ranks"]
   }, 4, inlineImageByteLimit, { allowHalfScale: true });
 }
 
-export function createZzzCinema(signal: AbortSignal) {
+export function createZzzCinema(signal: AbortSignal, profileScope?: GameCommandIdentity) {
   const catalog = createAtlasRuntimeCatalog(atlasRoot, Bun.env.LOTUS_ATLAS_DATA_DIR);
   return async (query: string, { resources = zzzResourceDirectory(), inlineImageByteLimit }: {
     readonly resources?: string;
     readonly inlineImageByteLimit?: number;
   } = {}) => {
     try {
-      const [snapshot, aliases] = await Promise.all([catalog.read(), readZzzRoleAliases(resources).catch(() => undefined)]);
+      const [snapshot, aliases] = await Promise.all([catalog.read(), readZzzRoleAliases(resources, profileScope).catch(() => undefined)]);
       const matches = findTraditionalEntries(snapshot, zzzRoleAlias(aliases, query) ?? query, "zzz", "character");
       if (matches.length !== 1) return $t("cinema.text_1a921c3bf2", { "query": query });
       const { entry } = matches[0]!;

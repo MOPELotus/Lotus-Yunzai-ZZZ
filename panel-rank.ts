@@ -1,3 +1,4 @@
+import { ZzzBusinessScope } from "./business-identity.ts";
 import { renderRankPages } from "../../lib/rank-pages.ts";
 import type { OfficialGroupPanels, GroupPanelAccount } from "../../lib/group-panel-accounts.ts";
 import type { ZzzPanelAvatar } from "@lotus-yunzai/hoyo-client";
@@ -83,7 +84,7 @@ export function createZzzPanelRanks(profiles: ReturnType<typeof createProfileSto
           ? roleFor.registered(actor, command.profileId, viewerRegistration, viewer!.revision) : undefined)
         : roleFor(actor, command.profileId, panelRankMode(viewer!.value), viewer!.revision);
 
-      const aliases = await readZzzRoleAliases(resources).catch(() => undefined);
+      const aliases = await readZzzRoleAliases(resources, ZzzBusinessScope(profiles)).catch(() => undefined);
       const name = zzzRoleName(zzzRoleAlias(aliases, command.name) ?? command.name);
       const registered: RegisteredPanel[] = [];
       if (!official) {

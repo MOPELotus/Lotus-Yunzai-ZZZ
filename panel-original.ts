@@ -1,3 +1,6 @@
+import { isScopedBusinessIdentity, type ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
+import type { ProtocolIncomingMessage } from "../../lib/adapters/optional-protocol.ts";
+import type { ProtocolDeliveredReceipt } from "../../lib/messages.ts";
 import { delegatedPanelOriginalGrant, isOriginalProfileOwner, type DelegatedPanelOriginalContext } from '../../lib/delegated-panel-original.ts';
 import { createHash } from "node:crypto";
 import { readdir, realpath } from "node:fs/promises";
@@ -22,6 +25,8 @@ export type ZzzAtlasPortraitReader = (roleId: number, preferIcon?: boolean, icon
   Promise<{ readonly path: string; readonly bytes: Uint8Array; readonly image: Image } | undefined>;
 
 interface OriginalContext extends DelegatedPanelOriginalContext {
+  readonly profileOwner?: ScopedBusinessIdentity;
+  readonly protocolMessage?: ProtocolIncomingMessage;
   readonly adapter?: string;
   readonly message_type?: string;
   readonly self_id?: number;
@@ -198,7 +203,12 @@ function positive(value: number | undefined): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
-function scope(context: OriginalContext): { adapter: "onebot" | "milky"; address: string } | undefined {
+function scope(context: OriginalContext): { adapter: "onebot" | "milky" | "qqbot"; address: string } | undefined {
+  if (context.profileOwner !== undefined) {
+    const owner = context.profileOwner;
+    if (!isScopedBusinessIdentity(owner) || !owner.current() || context.isDelegated || !context.protocolMessage) return;
+    return { adapter: "qqbot", address: `lotus-yunzai:zzz-panel-original:${owner.realmKey}:${owner.owner}:${owner.conversationKey}:${createHash("sha256").update(context.protocolMessage.actor).digest("hex")}` };
+  }
   const grant = delegatedPanelOriginalGrant(context);
   const { message_type: chat, self_id: bot, group_id: group } = context;
   const owner = grant?.actor ?? context.user_id;
@@ -211,7 +221,8 @@ function scope(context: OriginalContext): { adapter: "onebot" | "milky"; address
   return { adapter, address: `lotus-yunzai:zzz-panel-original:${adapter}:${bot}:${chat}:${peer}:${owner}` };
 }
 
-function messageNumber(value: string | number | undefined, adapter: "onebot" | "milky") {
+function messageNumber(value: string | number | undefined, adapter: "onebot" | "milky" | "qqbot") {
+  if (adapter === "qqbot") return typeof value === "string" && value.length > 0 && value.length <= 2048 && !/[\p{Cc}\p{Cf}]/u.test(value) ? value : undefined;
   const id = typeof value === "string" && /^-?(?:0|[1-9]\d{0,15})$/u.test(value) ? Number(value) : value;
   if (typeof id !== "number" || !Number.isSafeInteger(id)) return;
   if (adapter === "milky" ? id >= 0 : id !== 0 && id >= -2_147_483_648 && id <= 2_147_483_647) return id;
@@ -246,10 +257,11 @@ export function createZzzPanelOriginalLedger(storage?: OriginalStorage, signal?:
   }
 
   return {
-    async delivered(context: OriginalContext, confirmed: number, binding: PanelBinding, original: PanelOriginal) {
+    async delivered(context: OriginalContext, confirmed: number | ProtocolDeliveredReceipt, binding: PanelBinding, original: PanelOriginal) {
       const room = scope(context);
       if (signal?.aborted || !room || !validBinding(binding) || !originalDescriptor(original)) return;
-      const id = messageNumber(confirmed, room.adapter);
+      if (room.adapter === "qqbot" && (typeof confirmed !== "object" || confirmed.conversationKey !== context.profileOwner?.conversationKey || confirmed.actor !== context.protocolMessage?.actor)) return;
+      const id = messageNumber(typeof confirmed === "object" ? confirmed.id : confirmed, room.adapter);
       if (id === undefined) return;
       const grant = delegatedPanelOriginalGrant(context);
       if (grant && !binding.accountId) return;

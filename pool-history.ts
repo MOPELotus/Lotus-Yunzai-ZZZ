@@ -1,3 +1,4 @@
+import type { GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -240,7 +241,7 @@ async function readResponse(response: Response) {
 }
 
 export function createZzzPoolHistory(signal: AbortSignal,
-  transport: (url: string, request: RequestInit) => Promise<Response> = fetch, now = Date.now) {
+  transport: (url: string, request: RequestInit) => Promise<Response> = fetch, now = Date.now, profileScope?: GameCommandIdentity) {
   let cached: ReturnType<typeof decodeZzzPoolHistory> | undefined;
   let nextRead = 0;
   let pending: Promise<void> | undefined;
@@ -275,7 +276,7 @@ export function createZzzPoolHistory(signal: AbortSignal,
     const input = typeof query === "string" ? query : query.query;
     const [rows, aliases, catalog] = await Promise.all([
       read(),
-      readZzzRoleAliases(resources).catch(() => undefined),
+      readZzzRoleAliases(resources, profileScope).catch(() => undefined),
       resources ? readPanelJson(resources, "map/PartnerId2Data.json", 8 * 1024 * 1024).catch(() => undefined) : undefined,
     ]);
     if (signal.aborted) return [];

@@ -1,3 +1,7 @@
+import type { ProtocolBusinessDelivery } from "../../lib/protocol-business-tasks.ts";
+import { ZzzBusinessOwner, ZzzBusinessScope, ZzzBusinessDirectory } from "./business-identity.ts";
+import { createScopedZzzReminderStore } from "./scoped-reminder-store.ts";
+import type { ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -9,6 +13,8 @@ import { challengeReminderTime, createZzzChallengeReminderStore, type ChallengeR
   type ChallengeReminderPreferences, type ChallengeReminderUser } from "./challenge-reminder-store.ts";
 
 interface ReminderContext {
+  readonly protocolDelivery?: ProtocolBusinessDelivery;
+  readonly profileOwner?: ScopedBusinessIdentity;
   readonly message_type?: string;
   readonly user_id?: number;
   readonly self_id?: number;
@@ -120,16 +126,17 @@ type Command = NonNullable<ReturnType<typeof zzzChallengeReminderCommand>>;
 export function createZzzChallengeReminders(profiles: ReturnType<typeof createProfileStore>,
   client: ReturnType<typeof createProfileHoyoClient>, signal: AbortSignal) {
   return async (context: ReminderContext, command: Command) => {
-    if (context.isDelegated || (context.message_type !== "private" && context.message_type !== "group") ||
-        !Number.isSafeInteger(context.user_id) || context.user_id! < 1) return $t("challenge-reminder.text_3572dddd0b");
-    const qq = String(context.user_id);
+    const owner = ZzzBusinessOwner(context, profiles);
+    const scope = ZzzBusinessScope(profiles);
+    if (context.isDelegated || (context.message_type !== "private" && context.message_type !== "group") || !owner) return $t("challenge-reminder.text_3572dddd0b");
+    const qq = owner;
     const redis = globalThis.redis;
-    if (!redis) return $t("challenge-reminder.text_0b6fd937eb");
-    const store = createZzzChallengeReminderStore(redis);
+    if (!redis && !scope) return $t("challenge-reminder.text_0b6fd937eb");
+    const store = scope ? createScopedZzzReminderStore(scope, ZzzBusinessDirectory(profiles, "reminders.json", "")) : createZzzChallengeReminderStore(redis!);
     try {
       if (signal.aborted) return;
       if (command.kind !== "status" && command.kind !== "settings" && command.global) {
-        const owner = context.adapter === "milky" ? context.isBotMaster?.(context.user_id!) : context.isMaster;
+        const owner = scope ? scope.allows("game-settings") : context.adapter === "milky" ? context.isBotMaster?.(context.user_id!) : context.isMaster;
         if (!owner) return $t("challenge-reminder.text_0340379e5a");
       }
       const global = await store.global();
@@ -158,7 +165,7 @@ export function createZzzChallengeReminders(profiles: ReturnType<typeof createPr
       }
       if (!command.global && !(command.kind === "enable" && !command.enabled)) {
         if (!global.enable) return $t("challenge-reminder.text_2d42c8a136");
-        if (!await context.isFriend?.().catch(() => false)) return $t("challenge-reminder.text_4316355d17");
+        if (!scope && !await context.isFriend?.().catch(() => false)) return $t("challenge-reminder.text_4316355d17");
         if (signal.aborted) return;
       }
       if (command.kind === "enable") {
@@ -170,10 +177,12 @@ export function createZzzChallengeReminders(profiles: ReturnType<typeof createPr
         }
         const botId = context.self_id;
         if (command.enabled) {
-          if (!botId || !Number.isSafeInteger(botId) || botId < 1 || botId === context.user_id) return $t("challenge-reminder.text_0a50984465");
+          if (!scope && (!botId || !Number.isSafeInteger(botId) || botId < 1 || botId === context.user_id)) return $t("challenge-reminder.text_0a50984465");
           const source = await readChallengeReminderContext(profiles, qq, 1);
           if (!source) return $t("challenge-reminder.text_8fd6f36099");
+          if (scope && (!context.protocolDelivery?.available || !await context.protocolDelivery.subscribe({ key: "zzz-challenge-reminder", type: "zzz-reminder", intervalMs: 60_000, payload: {} }))) return $t("challenge-reminder.protocol_task_failed");
         }
+        if (scope && !command.enabled && context.protocolDelivery) await context.protocolDelivery.unsubscribe("zzz-challenge-reminder");
         if (signal.aborted) return;
         const changed = await updateUser(user => user.enable === command.enabled && (!command.enabled || user.botId === botId) ?
           undefined : { ...user, enable: command.enabled, botId: command.enabled ? botId : undefined });

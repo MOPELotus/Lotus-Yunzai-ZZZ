@@ -1,3 +1,4 @@
+import type { ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -11,6 +12,7 @@ import { zzzCommandProfileSuffix } from "./profile-command.ts";
 const timeout = 120_000;
 
 interface LinkContext {
+  readonly profileOwner?: ScopedBusinessIdentity;
   readonly adapter?: string;
   readonly self_id?: number;
   readonly user_id?: number;
@@ -50,8 +52,9 @@ function describeFailure(error: unknown, profileId: number): string {
   return $t("gacha-link-session.text_e14ef27403");
 }
 
-export function createZzzGachaLinkSession({ signal, savedRole, importLink }: {
+export function createZzzGachaLinkSession({ signal, savedRole, importLink, resolveOwner }: {
   readonly signal: AbortSignal;
+  readonly resolveOwner?: (context: LinkContext) => { owner: string; scopeKey: string; signal: AbortSignal; verify(): Promise<void> } | undefined;
   readonly savedRole: (qq: string, profileId: number) => Promise<GameRole>;
   readonly importLink: (qq: string, profileId: number, link: ZzzGachaLink,
     verifyProfile: () => Promise<void>) => Promise<LinkReply>;
@@ -67,15 +70,18 @@ export function createZzzGachaLinkSession({ signal, savedRole, importLink }: {
   return async (context: LinkContext, profileId?: number): Promise<LinkReply | undefined> => {
     if (signal.aborted) return;
     const { message_type, user_id, self_id, adapter } = context;
-    if (message_type !== "private" || !validId(user_id) || !validId(self_id)) {
+    const identity = resolveOwner?.(context);
+    if (message_type !== "private" || (context.profileOwner !== undefined ? !identity : !validId(user_id) || !validId(self_id))) {
       if (profileId !== undefined) {
         const alias = `%抽卡链接${zzzCommandProfileSuffix(profileId)}`;
         return $t("gacha-link-session.text_04a02a3f55", { "alias": alias });
       }
       return;
     }
-    const qq = String(user_id);
-    const scope = `${adapter ?? "onebot"}:${self_id}:${qq}`;
+    const qq = identity?.owner ?? String(user_id);
+    const scope = identity?.scopeKey ?? `${adapter ?? "onebot"}:${self_id}:${qq}`;
+    if (identity?.signal.aborted) return;
+    await identity?.verify();
     if (profileId !== undefined) {
       const role = roleFor(qq, profileId);
       const request = { qq, profileId, role, expires: performance.now() + timeout };
@@ -114,11 +120,13 @@ export function createZzzGachaLinkSession({ signal, savedRole, importLink }: {
       const role = await request.role;
       async function verifyProfile() {
         signal.throwIfAborted();
+        await identity?.verify();
         const latest = await roleFor(requestQq, requestProfileId).catch(() => undefined);
         if (latest?.uid !== role.uid || latest.region !== role.region || latest.gameBiz !== role.gameBiz) {
           throw new ProfileError("changed", $t("gacha-link-session.text_9cf98a9cde"));
         }
         signal.throwIfAborted();
+        await identity?.verify();
       }
       await verifyProfile();
       const link = parseZzzGachaLink(text, role);

@@ -99,7 +99,8 @@ test.skipIf(!valkey)('international rank storage and scheduled reminders preserv
   while(!text.includes('Ready to accept connections')){const chunk=await reader.read();if(chunk.done)throw Error('valkey failed');text+=new TextDecoder().decode(chunk.value)}reader.releaseLock();
   const redis=await connectStorage(`redis://:${password}@127.0.0.1:${port}`);globalThis.redis=redis;
   const ranks=createChallengeRankStore(redis,join(root,'absent-legacy'));
-  const start={year:2026,month:11,day:20,hour:4,minute:0,second:0};const end={...start,day:30};
+  const timestamp=(offset:number)=>{const date=new Date(Date.now()+offset*86400000);return {year:date.getUTCFullYear(),month:date.getUTCMonth()+1,day:date.getUTCDate(),hour:4,minute:0,second:0}};
+  const start=timestamp(-7),end=timestamp(7);
   for(const [uid,region] of regions){
    const profile={qq:'42',profileId:1,uid,region,nickname:'fixture'};
    const record=normalizeZzzHoloBoss({unlock:true,start_time:start,end_time:end,game_biz:'nap_global',list:[{star:4,challenge_time:{minute:1,second:2}}]},{uid,region,scheduleType:1});

@@ -1,3 +1,4 @@
+import { isScopedBusinessIdentity, type GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -93,23 +94,31 @@ export interface ZzzRoleGalleryContext extends ChallengeRankContext {
 }
 
 function listingKey(context: ZzzRoleGalleryContext, role: string, page: number) {
+  if (context.profileOwner !== undefined) { const scope = context.profileOwner; if (!isScopedBusinessIdentity(scope) || !scope.current()) return; return `lotus-yunzai:zzz-character-gallery:${scope.realmKey}:${scope.owner}:${scope.conversationKey}:${role}:${page}`; }
   const room = context.message_type === "group" ? context.group_id : $t("role-gallery.text_6add2714c4");
   if (!context.self_id || !context.user_id || !room) return;
   return `lotus-yunzai:zzz-character-gallery:${context.adapter ?? "onebot"}:${context.self_id}:${room}:${context.user_id}:${role}:${page}`;
 }
 
-export function createZzzRoleGallery(signal: AbortSignal) {
+export function createZzzRoleGallery(signal: AbortSignal, scope?: GameCommandIdentity) {
+  const tickets = new Map<string, { value: string; expires: number }>();
+  signal.addEventListener("abort", () => tickets.clear(), { once: true });
+  const scopedStorage = scope && {
+    async get(key: string) { await scope.verify(); const value = tickets.get(key); return value && value.expires > Date.now() ? value.value : null; },
+    async set(key: string, value: string, options: { EX: number }) { await scope.verify(); if (tickets.size >= 4096) tickets.delete(tickets.keys().next().value!); tickets.set(key, { value, expires: Date.now() + options.EX * 1000 }); return "OK"; },
+    async eval(_script: string, options: { keys: string[]; arguments: string[] }) { await scope.verify(); const key = options.keys[0]!, current = tickets.get(key); if (!current || current.expires <= Date.now() || current.value !== options.arguments[0]) return 0; tickets.set(key, { value: options.arguments[1]!, expires: Date.now() + Number(options.arguments[2]) * 1000 }); return 1; },
+  };
   const catalogue = createAtlasRuntimeCatalog(atlasRoot, Bun.env.LOTUS_ATLAS_DATA_DIR);
-  const root = zzzCharacterGalleryRoot();
+  const root = scope?.dataRoot ? join(scope.dataRoot, "zzz", "gallery") : zzzCharacterGalleryRoot();
   const legacy = zzzResourceDirectory()?.trim();
   return async (context: ZzzRoleGalleryContext, command: NonNullable<ReturnType<typeof zzzRoleGalleryCommand>>) => {
     if (signal.aborted || context.isDelegated) return;
-    const owns = () => !!context.characterGallerySignal && !context.characterGallerySignal.aborted && ownsZzzManagement(context, signal);
+    const owns = () => context.profileOwner ? ownsZzzManagement(context, signal) : !!context.characterGallerySignal && !context.characterGallerySignal.aborted && ownsZzzManagement(context, signal);
     if (command.kind !== "list" && !owns()) return $t("role-gallery.text_e3c1df5c60");
     const group = rankGroup(context);
     try {
       if (command.kind !== "list" && group && !await rankMembership(context, group.actor)) return $t("role-gallery.text_b9eeade8a7");
-      const [snapshot, aliases] = await Promise.all([catalogue.read(), readZzzRoleAliases(legacy).catch(() => undefined)]);
+      const [snapshot, aliases] = await Promise.all([catalogue.read(), readZzzRoleAliases(legacy, scope).catch(() => undefined)]);
       const matches = findTraditionalEntries(snapshot, zzzRoleAlias(aliases, command.role) ?? command.role, "zzz", "character");
       const role = matches.length === 1 ? matches[0]?.entry : undefined;
       if (!role || !/^[\p{L}\p{N}\p{M} .·・_-]{1,80}$/u.test(role.name) || /^\.+$/u.test(role.name)) return $t("role-gallery.text_ebcb4d619b");
@@ -150,7 +159,7 @@ export function createZzzRoleGallery(signal: AbortSignal) {
         return $t("role-gallery.text_645777035d", { "name": role.name, "added": added, "duplicates": duplicates, "value4": images.length - added - duplicates });
       }
 
-      const redis = globalThis.redis;
+      const redis = scopedStorage ?? globalThis.redis;
       const writable = await galleryBase(root, path);
       if (command.kind === "remove") {
         if (!redis) return $t("role-gallery.text_8875eeee1e");

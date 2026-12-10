@@ -1,3 +1,4 @@
+import type { ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -14,6 +15,7 @@ import { holoBossDuration } from "./holo-boss-card.ts";
 import { renderChallengeRank } from "./challenge-rank-card.ts";
 
 export interface ChallengeRankContext {
+  readonly profileOwner?: ScopedBusinessIdentity;
   readonly reply?: (message: string) => unknown;
   readonly user_id?: number;
   readonly self_id?: number;

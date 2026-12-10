@@ -1,3 +1,5 @@
+import { isScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
+import { updateScopedZzzPanelSettings } from "./scoped-panel-settings.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -16,8 +18,10 @@ export function zzzPanelIntervalCommand(message: string,
   }
   const match = /^刷新角色间隔\s*(\d+)$/u.exec(command);
   if (!match) return;
-  const connection = context.message_type === "group" ? context.groupActivitySignal : context.privateCredentialSignal;
-  const active = () => connection?.aborted === false && ownsZzzManagement(context, signal);
+  const scope = context.profileOwner;
+  if (scope && (!isScopedBusinessIdentity(scope) || !scope.current() || context.isDelegated)) return;
+  const connection = scope?.signal ?? (context.message_type === "group" ? context.groupActivitySignal : context.privateCredentialSignal);
+  const active = () => connection?.aborted === false && (scope ? scope.current() : ownsZzzManagement(context, signal));
   if (!connection || !active()) return $t("panel-interval-command.text_c4a86edeab");
 
   const roleInterval = Number(match[1]);
@@ -31,7 +35,7 @@ export function zzzPanelIntervalCommand(message: string,
     if (!active()) return $t("panel-interval-command.text_c4a86edeab");
     try {
       const { updateZzzPanelIntervals } = await import("../../lib/panel-zzz-settings.ts");
-      const values = await updateZzzPanelIntervals(root, { roleInterval }, active, operation);
+      const values = scope ? await updateScopedZzzPanelSettings(scope, { roleInterval }) : await updateZzzPanelIntervals(root, { roleInterval }, active, operation);
       if (operation.aborted) return [];
       return $t("panel-interval-command.text_b960d43924", { "roleInterval": values.roleInterval });
     } catch {

@@ -1,3 +1,5 @@
+import { ZzzBusinessArchiveOptions } from "./business-identity.ts";
+import type { GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -138,8 +140,8 @@ export function mergeZzzLegacyWithLinked(
   return { uid: linked.uid, pools: combine(legacy, linked, true).pools };
 }
 
-export function createZzzLinkHistory(directory: string, acquireLock: AcquireRoleArchiveLock) {
-  const files = createRoleJsonArchive(directory, acquireLock, { subject, lockSuffix: "lotus-zzz-gacha-link", maxBytes, rejectNull: true });
+export function createZzzLinkHistory(directory: string, acquireLock: AcquireRoleArchiveLock, profileScope?: GameCommandIdentity) {
+  const files = createRoleJsonArchive(directory, acquireLock, { ...ZzzBusinessArchiveOptions(profileScope), subject, lockSuffix: "lotus-zzz-gacha-link", maxBytes, rejectNull: true });
   function decode(value: unknown, qq: string, role: Role): ZzzLinkedGachaSnapshot | undefined {
     if (value === null) return;
     const stored = object(value);

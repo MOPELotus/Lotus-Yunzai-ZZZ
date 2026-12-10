@@ -1,3 +1,4 @@
+import { ZzzBusinessArchiveOptions, ZzzBusinessScope } from "./business-identity.ts";
 import { gachaDiagnosticStage } from '../../packages/hoyo-client/gacha-diagnostics.ts';
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
@@ -21,7 +22,7 @@ export function createZzzTuningSync(
   acquireLock: AcquireRoleArchiveLock,
   retiredDirectories: readonly string[] = [],
 ) {
-  const history = createRoleJsonArchive(directory, acquireLock, { subject: $t("tuning-sync.text_43a385001a"), lockSuffix: "lotus-tuning" });
+  const history = createRoleJsonArchive(directory, acquireLock, { ...ZzzBusinessArchiveOptions(ZzzBusinessScope(profiles)), subject: $t("tuning-sync.text_43a385001a"), lockSuffix: "lotus-tuning" });
   const retired = retiredDirectories.map(directory => createRoleJsonArchive(directory, acquireLock,
     { subject: $t("tuning-sync.text_239befcbb1"), lockSuffix: "lotus-tuning", maxBytes: 32 * 1024 * 1024, rejectNull: true }));
 

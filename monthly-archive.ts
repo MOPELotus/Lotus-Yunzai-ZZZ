@@ -1,3 +1,5 @@
+import { ZzzBusinessArchiveOptions } from "./business-identity.ts";
+import type { GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -73,8 +75,8 @@ function mergeMonth(previous: Snapshot | undefined, current: Snapshot): Snapshot
   } } };
 }
 
-export function createZzzMonthlyArchive(directory: string, legacyDirectories: readonly string[], acquireLock: AcquireRoleArchiveLock) {
-  const files = createRoleJsonArchive(directory, acquireLock, { subject, lockSuffix: "lotus-zzz-monthly", maxBytes, rejectNull: true });
+export function createZzzMonthlyArchive(directory: string, legacyDirectories: readonly string[], acquireLock: AcquireRoleArchiveLock, profileScope?: GameCommandIdentity) {
+  const files = createRoleJsonArchive(directory, acquireLock, { ...ZzzBusinessArchiveOptions(profileScope), subject, lockSuffix: "lotus-zzz-monthly", maxBytes, rejectNull: true });
   async function legacy(identity: Identity) {
     if (!/^\d{8,10}$/u.test(identity.uid)) invalid();
     const saved = new Map<string, Snapshot>();

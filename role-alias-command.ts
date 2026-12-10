@@ -1,3 +1,6 @@
+import { createScopedZzzAliasStore } from "./scoped-aliases.ts";
+import type { GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
+import { isScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -22,25 +25,26 @@ export function zzzRoleAliasCommand(raw: string) {
 }
 
 export function ownsZzzManagement(context: ChallengeRankContext, signal: AbortSignal) {
+  if (context.profileOwner !== undefined) return !signal.aborted && !context.isDelegated && isScopedBusinessIdentity(context.profileOwner) && context.profileOwner.current() && context.profileOwner.allows("game-settings");
   const user = context.user_id;
   return !signal.aborted && !context.isDelegated && !!user && context.isBotMaster?.(user) === true &&
     (context.adapter === "milky" || context.isMaster === true) &&
     (context.message_type === "private" ? !!context.privateCredentialSignal && !context.privateCredentialSignal.aborted : !!rankGroup(context));
 }
 
-export function createZzzRoleAliasCommands(signal: AbortSignal) {
+export function createZzzRoleAliasCommands(signal: AbortSignal, profileScope?: GameCommandIdentity) {
   const catalogue = createAtlasRuntimeCatalog(atlasRoot, Bun.env.LOTUS_ATLAS_DATA_DIR);
   return async (context: ChallengeRankContext, command: NonNullable<ReturnType<typeof zzzRoleAliasCommand>>) => {
     if (signal.aborted || context.isDelegated) return;
     if (command.kind !== "list" && !ownsZzzManagement(context, signal)) return $t("role-alias-command.text_e3c1df5c60");
     const scope = rankGroup(context);
-    const redis = globalThis.redis;
+    const redis = profileScope ? createScopedZzzAliasStore(profileScope) : globalThis.redis;
     if (command.kind !== "list" && !redis) return $t("role-alias-command.text_1b49d362fa");
 
     try {
       if (command.kind !== "list" && scope && !await rankMembership(context, scope.actor)) return $t("role-alias-command.text_b9eeade8a7");
       const [snapshot, registry] = await Promise.all([
-        catalogue.read(), readZzzAliasRegistry(zzzResourceDirectory(), redis),
+        catalogue.read(), readZzzAliasRegistry(profileScope ? undefined : zzzResourceDirectory(), redis),
       ]);
       function roleFor(name: string) {
         const canonical = zzzRoleAlias(registry.groups, name) ?? name;
