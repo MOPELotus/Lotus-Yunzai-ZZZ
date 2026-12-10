@@ -1,3 +1,4 @@
+import { opaqueZzzGroupRankHints } from "./opaque-group-rank-hints.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -67,7 +68,7 @@ function score(context: Context, art: Art, value: number | undefined, cap: numbe
 function member(context: Context, art: Art, row: RankRow, mode: RankMode, y: number) {
   const voidFront = mode === "VOID_FRONT_BATTLE";
   const playerY = voidFront ? y + 24 : y;
-  const avatar = art.memberAvatars.get(row.qq);
+  const avatar = art.memberAvatars.get(row.publicAvatar ?? row.qq);
   const avatarFrame = art.local.get("common/images/SuitBg.png");
   if (avatarFrame) context.drawImage(avatarFrame, 26, playerY + 50, 116, 116);
   context.save();
@@ -209,7 +210,7 @@ async function loadRankArt(local: Awaited<ReturnType<typeof openZzzCardTheme>>, 
   async function loadRow(row: RankRow) {
     const teams = row.teams.slice(0, mode === "DEADLY_HARD" ? 1 : 3);
     await Promise.all([
-      artwork(fetchZzzQqAvatar(row.qq, signal)).then(avatar => members.set(row.qq, avatar)),
+      (row.publicAvatar ? official(row.publicAvatar) : artwork(fetchZzzQqAvatar(row.qq, signal))).then(avatar => members.set(row.publicAvatar ?? row.qq, avatar)),
       ...(row.holo?.bosses.slice(0, 3).map(async room => {
         await Promise.all([
           ...room.avatars.slice(0, 3).map(entry => loadChallengePortrait(entry, false, local, official, portraits)),
@@ -249,7 +250,7 @@ export async function renderChallengeRank(mode: RankMode, rows: readonly RankRow
   const voidFront = mode === "VOID_FRONT_BATTLE";
   const rowHeight = voidFront ? 288 : 240;
   const startNotes = 96 + rows.length * rowHeight;
-  const notes = mode === "ABYSS" ? 149 : mode === "DEADLY" || voidFront ? 110 : 142;
+  const notes = (mode === "ABYSS" ? 149 : mode === "DEADLY" || voidFront ? 110 : 142) + (options.opaqueGroup ? 25 : 0);
   const height = mode === "HOLO_BOSS" ? holoRankHeight(rows.length) : startNotes + notes + 80;
   const art = await loadRankArt(await openZzzCardTheme(options), mode, rows, options.signal);
   options.signal?.throwIfAborted();
@@ -259,7 +260,7 @@ export async function renderChallengeRank(mode: RankMode, rows: readonly RankRow
     if (background) cover(context, background, 0, 0, width, height);
     heading(context, mode, width);
     if (mode === "HOLO_BOSS") {
-      paintHoloRank(context, art, rows);
+      paintHoloRank(context, art, rows, options.opaqueGroup);
       return;
     }
     rows.forEach((row, index) => {
@@ -279,19 +280,23 @@ export async function renderChallengeRank(mode: RankMode, rows: readonly RankRow
       label(context, $t("challenge-rank-card.text_681957118b"), 74, noteY, 19.2, { color: "#979797" });
       noteY += 40;
     }
+    if (options.opaqueGroup) label(context, `• ${opaqueZzzGroupRankHints.discovery}`, 74, noteY, noteSize, { color: "#979797", maxWidth: width - 145 });
+    else {
     const intro = $t("challenge-rank-card.text_a3c0f281f8");
     label(context, intro, 74, noteY, noteSize, { color: "#979797" });
     const x = 74 + context.measureText(intro).width;
     const query = `%${rankLabels[mode === "DEADLY_HARD" ? "DEADLY" : mode]}`;
     label(context, query, x, noteY, noteSize, { color: "#ffd700" });
     label(context, $t("challenge-rank-card.text_6f3b1787d6"), x + context.measureText(query).width, noteY, noteSize, { color: "#979797" });
+    }
     const tie = mode === "ABYSS" ? $t("challenge-rank-card.text_458c614669") : mode === "DEADLY" ? $t("challenge-rank-card.text_fbd3443696") : $t("challenge-rank-card.text_d7d59b2277");
     const order = voidFront ? $t("challenge-rank-card.text_9bab211601") :
       $t("challenge-rank-card.text_80aa1820d6", { "tie": tie });
     label(context, `• ${order}`, 74, noteY + (voidFront ? 32 : 39), noteSize, { color: "#979797", maxWidth: width - 145 });
-    if (voidFront) {
+    if (options.opaqueGroup) label(context, opaqueZzzGroupRankHints.visibility, 74, noteY + (voidFront ? 63 : 78), 19.2, { color: "#f3cb45", maxWidth: width - 145 });
+    else if (voidFront) {
       label(context, $t("challenge-rank-card.text_3168437267"), 74, noteY + (voidFront ? 63 : 78), 19.2, { color: "#f3cb45" });
     }
     label(context, zzzCardFooter, width / 2, height - 42, 17, { color: "#fff", align: "center" });
-  }, 4, options.inlineImageByteLimit, { allowHalfScale: true });
+  }, 4, options.inlineImageByteLimit, { allowHalfScale: true, mode: options.renderMode ?? "auto" });
 }

@@ -1,3 +1,7 @@
+import { createOpaqueZzzPanelRanks } from "./opaque-group-rank.ts";
+import { createOpaqueZzzChallengeRanks } from "./opaque-group-challenge.ts";
+import { createOpaqueZzzChallengeReader } from "./opaque-group-challenge-reader.ts";
+import type { QqBotGroupProfileProvider } from "../../lib/adapters/qqbot-group-profiles.ts";
 import { createScopedZzzReminderWorker } from "./scoped-reminder-runtime.ts";
 import { bindZzzBusinessScope, ZzzBusinessOwner, ZzzBusinessDirectory, ZzzBusinessScope } from "./business-identity.ts";
 import type { GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
@@ -131,13 +135,14 @@ interface GachaContext extends Omit<ZzzRoleGalleryContext, "forward">, OwnOperat
   reply(...args: Parameters<MessageEvent["reply"]>): unknown;
 }
 
-export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderRuntime, hoyoTransport = fetch, profileScope }: {
+export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderRuntime, hoyoTransport = fetch, profileScope, groupProfiles }: {
   signal: AbortSignal;
   lockFile: Parameters<typeof createZzzTuningSync>[3];
   zzzPanelRankRoles?: ZzzPanelRankRoleReader;
   zzzReminderRuntime?: ZzzReminderRuntime;
   hoyoTransport?: Parameters<typeof createProfileHoyoClient>[1];
   profileScope?: GameCommandIdentity;
+  groupProfiles?: QqBotGroupProfileProvider;
 }) {
   if (profileScope) signal = AbortSignal.any([signal, profileScope.signal]);
   const profiles = profileScope?.store ?? createProfileStore(Bun.env.LOTUS_PROFILE_DIR || undefined);
@@ -152,8 +157,12 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
   const monthly = createZzzMonthlyCommands(profiles, client,
     createZzzMonthlyArchive(monthlyDirectory, profileScope ? [] : legacyMonthly ? [legacyMonthly] : monthlyLegacyDirectories, lockFile, profileScope), signal);
   const challengeRanks = createZzzChallengeRanks(profiles, signal, client);
+  const scopedIdentity = ZzzBusinessScope(profiles);
+  if (scopedIdentity && groupProfiles && groupProfiles.conversationKey !== scopedIdentity.conversationKey) throw new DOMException("scoped-group-provider-mismatch", "AbortError");
+  const opaqueChallengeRanks = scopedIdentity && groupProfiles ? createOpaqueZzzChallengeRanks(scopedIdentity, groupProfiles, signal, createOpaqueZzzChallengeReader(scopedIdentity, profiles, client)) : undefined;
   const reminder = createZzzChallengeReminders(profiles, client, signal);
   const requestShowcase = createZzzShowcaseClient();
+  const opaquePanelRanks = scopedIdentity && groupProfiles ? createOpaqueZzzPanelRanks(scopedIdentity, groupProfiles, signal, requestShowcase) : undefined;
   const panelCommands = createZzzPanelCommands(profiles, client, lockFile, signal, requestShowcase);
   const panelRanks = createZzzPanelRanks(profiles, zzzPanelRankRoles ?? client.openHoYoLabZzzCheckin, signal, requestShowcase,
     { renderStrongest: panelCommands.renderPublic, official: createZzzCachedGroupPanels(profiles, client, lockFile) });
@@ -701,11 +710,15 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
       if (alias) return recall.transient(roleAliases(context, alias));
       const rank = rankCommand(context.normalizedMessage);
       if (rank) {
+        if (scopedIdentity) return context.message_type !== "group" ? $t("index.scoped_group_only") : opaqueChallengeRanks ? opaqueChallengeRanks(context, rank) : $t("index.group_members_unavailable");
         const reply = challengeRanks.handle(context, rank);
         return rank.kind === "admin-toggle" || rank.kind === "admin-clear" ? recall.transient(reply) : reply;
       }
       const panelRank = zzzPanelRankCommand(context.normalizedMessage);
-      if (panelRank) return panelRanks(context, panelRank);
+      if (panelRank) {
+        if (scopedIdentity) return context.message_type !== "group" ? $t("index.scoped_group_only") : opaquePanelRanks ? opaquePanelRanks(context, panelRank) : $t("index.group_members_unavailable");
+        return panelRanks(context, panelRank);
+      }
       const remind = zzzChallengeReminderCommand(context.normalizedMessage);
       if (remind) return reminder(context, remind);
       const cinemaQuery = zzzCinemaCommand(context.normalizedMessage);

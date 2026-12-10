@@ -1,3 +1,4 @@
+import { opaqueZzzGroupRankHints } from "./opaque-group-rank-hints.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -26,7 +27,7 @@ function paintMember(context: Context, art: HoloRankArt, row: RankRow, y: number
   frame(context, art.local.get(theme + "BgFrame01.png"), 24, y + 52, 735.08, 148);
   const avatarFrame = art.local.get("common/images/SuitBg.png");
   if (avatarFrame) context.drawImage(avatarFrame, 26.4, y + 68.4, 115.2, 115.2);
-  const avatar = art.memberAvatars.get(row.qq);
+  const avatar = art.memberAvatars.get(row.publicAvatar ?? row.qq);
   if (avatar) {
     context.save();
     context.beginPath();
@@ -124,7 +125,7 @@ function instruction(context: Context, y: number) {
   }
 }
 
-export function paintHoloRank(context: Context, art: HoloRankArt, rows: readonly RankRow[]) {
+export function paintHoloRank(context: Context, art: HoloRankArt, rows: readonly RankRow[], opaqueGroup = false) {
   rows.forEach((row, index) => {
     const y = 96 + index * rowHeight;
     paintMember(context, art, row, y);
@@ -134,7 +135,10 @@ export function paintHoloRank(context: Context, art: HoloRankArt, rows: readonly
   });
   const notesY = 96 + rows.length * rowHeight;
   frame(context, art.local.get(theme + "BgFrame01.png"), 24, notesY, 2152, notesHeight);
-  instruction(context, notesY + 35.2);
+  if (opaqueGroup) {
+    label(context, `• ${opaqueZzzGroupRankHints.discovery}`, 72, notesY + 35.2, 24, { color: "#979797", maxWidth: 2050 });
+    label(context, opaqueZzzGroupRankHints.visibility, 72, notesY + 105, 19.2, { color: "#f3cb45", maxWidth: 2050 });
+  } else instruction(context, notesY + 35.2);
   label(context, $t("holo-boss-rank-card.text_605e8bdee9"),
     72, notesY + 74.4, 24, { color: "#979797", maxWidth: 2050 });
   label(context, zzzCardFooter, holoRankWidth / 2, notesY + 145, 16.8, { color: "#fff", align: "center" });

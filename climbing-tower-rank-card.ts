@@ -1,3 +1,4 @@
+import { opaqueZzzGroupRankHints } from "./opaque-group-rank-hints.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -90,7 +91,7 @@ function playerRow(context: Context, season: Season, row: RankRow, y: number, ar
   if (art.medal) contain(context, art.medal, result + card.medal, y + 54.5, 72, 72);
 }
 
-function notes(context: Context, title: string, season: Season, top: number, height: number, background?: Image) {
+function notes(context: Context, title: string, season: Season, top: number, height: number, background?: Image, opaqueGroup = false) {
   const { width, order } = layout[season];
   if (background) {
     context.save();
@@ -99,6 +100,12 @@ function notes(context: Context, title: string, season: Season, top: number, hei
     context.restore();
   }
 
+  if (opaqueGroup) {
+    label(context, `• ${opaqueZzzGroupRankHints.discovery}`, 57, top + 25, 21, { color: "#ddd", maxWidth: width - 107 });
+    label(context, opaqueZzzGroupRankHints.visibility, 57, top + 51, 18, { color: "#f3cb45", maxWidth: width - 107 });
+    label(context, order, 57, top + height - 17, 17, { color: "#979797", maxWidth: width - 107 });
+    return;
+  }
   const size = 26.4;
   const intro = $t("climbing-tower-rank-card.text_b9c1bd3569");
   const command = $t("climbing-tower-rank-card.text_b96df69e42");
@@ -141,7 +148,7 @@ export async function renderClimbingTowerRank(season: Season, rows: readonly Ran
     images.push(...await Promise.all(rows.slice(start, start + 2).map(async row => {
       const source = row.tower?.medal;
       const [avatar, medal] = await Promise.all([
-        cached(`qq:${row.qq}`, () => artwork(fetchZzzQqAvatar(row.qq, options.signal))),
+        row.publicAvatar ? cached(`public:${row.publicAvatar}`, () => artwork(fetchZzzOfficialArtwork(row.publicAvatar!, options.signal))) : cached(`qq:${row.qq}`, () => artwork(fetchZzzQqAvatar(row.qq, options.signal))),
         source && cached(source, () => artwork(fetchZzzOfficialArtwork(source, options.signal))),
       ]);
       return { avatarFrame, uidBg, avatar, medal: medal || undefined };
@@ -157,7 +164,7 @@ export async function renderClimbingTowerRank(season: Season, rows: readonly Ran
     if (background) cover(context, background, 0, 0, width, height);
     heading(context, title, season, width);
     rows.forEach((row, index) => playerRow(context, season, row, rowTop + index * rowHeight, images[index]!));
-    notes(context, title, season, noteTop, noteHeight, notesBg);
+    notes(context, title, season, noteTop, noteHeight, notesBg, options.opaqueGroup);
     label(context, zzzCardFooter, width / 2, height - 44, 16.8, { color: "#fff", align: "center" });
-  }, 4, options.inlineImageByteLimit, { allowHalfScale: true });
+  }, 4, options.inlineImageByteLimit, { allowHalfScale: true, mode: options.renderMode ?? "auto" });
 }

@@ -1415,7 +1415,9 @@
     "gacha.error.unknown": "更新过程未完成，已记录异常诊断信息",
     "tuning-result-card.scoped_success": "当前账号 · 档案 {profileId} · UID {uid}",
     "tuning-result-card.scoped_failure": "当前账号 · 档案 {profileId}\n{reason}",
-    "challenge-reminder.protocol_task_failed": "当前协议暂时无法建立绝区零提醒投递任务，请稍后重试。"
+    "challenge-reminder.protocol_task_failed": "当前协议暂时无法建立绝区零提醒投递任务，请稍后重试。",
+    "index.scoped_group_only": "请在群聊或频道中使用该命令。",
+    "index.group_members_unavailable": "当前会话暂时无法核对群成员，请稍后重试。"
   },
   "parameters": {
     "challenge-rank-card.text_85b772fa7e": {

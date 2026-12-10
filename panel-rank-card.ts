@@ -147,5 +147,5 @@ export async function renderZzzPanelRank(title: string, rows: readonly ZzzPanelR
       y += 21;
     }
     text(ctx, zzzCardFooter, width / 2, y + 15, width - 30, 12, theme.text, "#fff", "center");
-  }, 4, options.inlineImageByteLimit, { allowHalfScale: true });
+  }, 4, options.inlineImageByteLimit, { allowHalfScale: true, mode: options.renderMode ?? "auto" });
 }

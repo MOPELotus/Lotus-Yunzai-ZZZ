@@ -16,6 +16,8 @@ export const zzzScoreColors = { C: "#5ed559", B: "#5ebdf9", A: "#d256ff", S: "#f
   SSS: "#ffa33b", ACE: "#ff5656", MAX: "#ff5656" } as const;
 
 export interface ZzzCardOptions {
+  readonly opaqueGroup?: boolean;
+  readonly renderMode?: "gpu" | "cpu" | "auto";
   readonly legacyResources?: string;
   readonly signal?: AbortSignal;
   readonly qq?: string;

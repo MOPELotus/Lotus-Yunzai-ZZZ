@@ -12,6 +12,7 @@ export type RankMode = RankType | "DEADLY_HARD";
 export type RankSnapshot = ZzzShiyuSnapshot | ZzzDeadlySnapshot | ZzzHoloBossSnapshot | ZzzVoidFrontSnapshot | ZzzClimbingTowerSnapshot;
 
 export interface RankProfile {
+  readonly publicAvatar?: string;
   readonly qq: string;
   readonly profileId?: number;
   readonly uid: string;
