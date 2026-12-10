@@ -112,7 +112,7 @@ export function createZzzRoleGallery(signal: AbortSignal, scope?: GameCommandIde
   const root = scope?.dataRoot ? join(scope.dataRoot, "zzz", "gallery") : zzzCharacterGalleryRoot();
   const legacy = zzzResourceDirectory()?.trim();
   return async (context: ZzzRoleGalleryContext, command: NonNullable<ReturnType<typeof zzzRoleGalleryCommand>>) => {
-    if (signal.aborted || context.isDelegated) return;
+    if (signal.aborted || context.isDelegated || (scope && context.profileOwner !== scope)) return;
     const owns = () => context.profileOwner ? ownsZzzManagement(context, signal) : !!context.characterGallerySignal && !context.characterGallerySignal.aborted && ownsZzzManagement(context, signal);
     if (command.kind !== "list" && !owns()) return $t("role-gallery.text_e3c1df5c60");
     const group = rankGroup(context);

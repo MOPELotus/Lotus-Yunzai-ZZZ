@@ -35,7 +35,7 @@ export function ownsZzzManagement(context: ChallengeRankContext, signal: AbortSi
 export function createZzzRoleAliasCommands(signal: AbortSignal, profileScope?: GameCommandIdentity) {
   const catalogue = createAtlasRuntimeCatalog(atlasRoot, Bun.env.LOTUS_ATLAS_DATA_DIR);
   return async (context: ChallengeRankContext, command: NonNullable<ReturnType<typeof zzzRoleAliasCommand>>) => {
-    if (signal.aborted || context.isDelegated) return;
+    if (signal.aborted || context.isDelegated || (profileScope && context.profileOwner !== profileScope)) return;
     if (command.kind !== "list" && !ownsZzzManagement(context, signal)) return $t("role-alias-command.text_e3c1df5c60");
     const scope = rankGroup(context);
     const redis = profileScope ? createScopedZzzAliasStore(profileScope) : globalThis.redis;

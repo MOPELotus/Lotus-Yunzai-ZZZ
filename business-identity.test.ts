@@ -173,6 +173,7 @@ test("scoped alias management writes only private overrides and all readers reso
     } } } } } }));
     Bun.env.LOTUS_ATLAS_DATA_DIR = atlas;
     const manage = createZzzRoleAliasCommands(scope.signal, scope);
+    expect(await manage({ profileOwner: other.scope, message_type: "private" }, { kind: "add", role: "安比", alias: "跨域测试别名" })).toBeUndefined();
     const reply = await manage({ profileOwner: scope, message_type: "private" }, { kind: "add", role: "安比", alias: "私域测试别名" });
     expect(reply).toContain("私域测试别名");
     expect(zzzRoleAlias(await readZzzRoleAliases(undefined, scope), "私域测试别名")).toBe("安比");
