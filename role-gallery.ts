@@ -1,3 +1,4 @@
+import { builtinResourceDirectory } from "../../lib/builtin-resources.ts";
 import { isScopedBusinessIdentity, type GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
@@ -110,7 +111,7 @@ export function createZzzRoleGallery(signal: AbortSignal, scope?: GameCommandIde
   };
   const catalogue = createAtlasRuntimeCatalog(atlasRoot, Bun.env.LOTUS_ATLAS_DATA_DIR);
   const root = scope?.dataRoot ? join(scope.dataRoot, "zzz", "gallery") : zzzCharacterGalleryRoot();
-  const legacy = zzzResourceDirectory()?.trim();
+  const legacy = (scope ? builtinResourceDirectory("games/zzz") : zzzResourceDirectory())?.trim();
   return async (context: ZzzRoleGalleryContext, command: NonNullable<ReturnType<typeof zzzRoleGalleryCommand>>) => {
     if (signal.aborted || context.isDelegated || (scope && context.profileOwner !== scope)) return;
     const owns = () => context.profileOwner ? ownsZzzManagement(context, signal) : !!context.characterGallerySignal && !context.characterGallerySignal.aborted && ownsZzzManagement(context, signal);

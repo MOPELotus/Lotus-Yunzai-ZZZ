@@ -188,10 +188,11 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
   const atlas = createAtlasRuntimeCatalog(atlasRoot, Bun.env.LOTUS_ATLAS_DATA_DIR);
   const atlasPortrait = createZzzAtlasPortraitReader(atlas);
   const galleryDirectory = profileScope ? ZzzBusinessDirectory(profiles, "gallery/zzz-character", "") : join(zzzCharacterGalleryRoot(), "zzz-character");
-  const retainedGalleryDirectory = retainedPanelGalleryDirectory("zzz");
+  const retainedGalleryDirectory = profileScope ? Promise.resolve(undefined) : retainedPanelGalleryDirectory("zzz");
   const portraitOptions = {
     atlasPortrait, galleryDirectory, retainedGalleryDirectory,
     async syncedGalleryRoot() {
+      if (profileScope) return;
       if (!Bun.env.LOTUS_CHARACTER_GALLERY_DIR?.trim()) return readSyncedPanelGalleryRoot();
     },
     async atlasNames(id: number) {
@@ -234,6 +235,7 @@ export function createZzzPanelCommands(profiles: ReturnType<typeof createProfile
       if (session?.aborted) return missing;
       const file = await readZzzPanelOriginal(resources, record.original, atlasPortrait,
         [galleryDirectory, await retainedGalleryDirectory], async snapshot => {
+          if (profileScope) return;
           const root = await readSyncedPanelGalleryRoot(undefined, snapshot);
           if (root) return join(root, "zzz-character");
         });

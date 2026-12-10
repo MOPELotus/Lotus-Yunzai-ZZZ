@@ -16,8 +16,8 @@ export function createScopedZzzAliasStore(scope: GameCommandIdentity) {
       const value: unknown = JSON.parse(raw);
       await scope.verify();
       if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length > 4096 || Object.values(value).some(value => typeof value !== "string")) throw new Error("invalid-alias-state");
-      return value as Record<string, string>;
-    } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return {}; throw error; }
+      return Object.assign(Object.create(null) as Record<string, string>, value);
+    } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return Object.create(null) as Record<string, string>; throw error; }
   }
   return {
     async hGetAll(requested: string) { if (requested !== key) throw new Error("invalid-alias-key"); return read(); },

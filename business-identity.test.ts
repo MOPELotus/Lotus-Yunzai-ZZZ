@@ -179,10 +179,43 @@ test("scoped alias management writes only private overrides and all readers reso
     expect(reply).toContain("私域测试别名");
     expect(zzzRoleAlias(await readZzzRoleAliases(undefined, scope), "私域测试别名")).toBe("安比");
     expect(zzzRoleAlias(await readZzzRoleAliases(undefined, other.scope), "私域测试别名")).toBeUndefined();
+    for (const alias of ["constructor", "__proto__"]) {
+      expect(await manage({ profileOwner: scope, message_type: "private" }, { kind: "add", role: "安比", alias })).toContain(alias);
+      expect(zzzRoleAlias(await readZzzRoleAliases(undefined, scope), alias)).toBe("安比");
+    }
     expect(globalAccess).toBe(0);
   } finally {
     abort.abort(); other.abort.abort(); globalThis.redis = redis;
     if (before === undefined) delete Bun.env.LOTUS_ATLAS_DATA_DIR; else Bun.env.LOTUS_ATLAS_DATA_DIR = before;
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("private gallery uploads and listing receipts never use the legacy QQ gallery or Redis", async () => {
+  const { mkdir, writeFile, readdir } = await import("node:fs/promises");
+  const { createZzzRoleGallery } = await import("./role-gallery.ts");
+  const root = await mkdtemp(join(tmpdir(), "zzz-private-gallery-"));
+  const { scope, abort } = fixture(join(root, "private"), undefined, { permissions: ["game-settings"] });
+  const saved = { atlas: Bun.env.LOTUS_ATLAS_DATA_DIR, gallery: Bun.env.LOTUS_CHARACTER_GALLERY_DIR }, redis = globalThis.redis;
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6Tp8AAAAASUVORK5CYII=", "base64");
+  try {
+    const atlas = join(root, "atlas"), legacy = join(root, "legacy");
+    await mkdir(atlas); await mkdir(legacy);
+    await writeFile(join(atlas, "map.json"), JSON.stringify({ games: { zzz: { locales: { zh: { pages: {
+      character: { version: "fixture", recordCount: 1, records: { "1011": { id: "1011", name: "安比", path: "items/1011.json" } } },
+    } } } } } }));
+    Bun.env.LOTUS_ATLAS_DATA_DIR = atlas; Bun.env.LOTUS_CHARACTER_GALLERY_DIR = legacy;
+    globalThis.redis = new Proxy({}, { get() { throw new Error("legacy Redis must not be accessed"); } }) as NonNullable<typeof globalThis.redis>;
+    const query = createZzzRoleGallery(scope.signal, scope);
+    const context = { profileOwner: scope, message_type: "private", readCharacterGalleryImages: async () => [png], forward: async () => true };
+    expect(await query(context, { kind: "add", role: "安比" })).toContain("添加 1");
+    expect((await readdir(join(root, "private", "zzz", "gallery", "zzz-character", "安比"))).length).toBe(1);
+    expect(await readdir(legacy)).toEqual([]);
+    expect(await query(context, { kind: "list", role: "安比", page: 1 })).toEqual([]);
+    expect(await query(context, { kind: "remove", role: "安比", ids: [1] })).toContain("1");
+  } finally {
+    abort.abort(); globalThis.redis = redis;
+    for (const [key, value] of [["LOTUS_ATLAS_DATA_DIR", saved.atlas], ["LOTUS_CHARACTER_GALLERY_DIR", saved.gallery]] as const) { if (value === undefined) delete Bun.env[key]; else Bun.env[key] = value; }
     await rm(root, { recursive: true, force: true });
   }
 });
