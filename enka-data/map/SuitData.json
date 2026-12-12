@@ -28,7 +28,7 @@
   "33900": {"name": "呼啸沙龙", "properties": [{"property_id": 32303, "base": "10%"}]},
   "34000": {"name": "拂晓行纪", "properties": [{"property_id": 31903, "base": "10%"}]},
   "34100": {"name": "谶羽之誓", "properties": [{"property_id": 31203, "base": "30"}]},
-  "34200": {"name": "荆棘玫瑰", "properties": [{"property_id": 0, "base": ""}]},
-  "34300": {"name": "星之碑", "properties": [{"property_id": 0, "base": ""}]},
-  "34400": {"name": "赤翼夜曲", "properties": [{"property_id": 0, "base": ""}]}
+  "34200": {"name": "荆棘玫瑰", "properties": [{"property_id": 13102, "base": "16%"}]},
+  "34300": {"name": "星之碑", "properties": [{"property_id": 13102, "base": "16%"}]},
+  "34400": {"name": "赤翼夜曲", "properties": [{"property_id": 30502, "base": "20%"}]}
 }
