@@ -154,6 +154,10 @@ function totals(raw: Json, partner: Json, id: number, level: number, profession:
     const defence = values.get(131)!, attack = values.get(121)!;
     attack.add += Math.trunc([0.4, 0.46, 0.52, 0.6, 0.66, 0.72, 0.8][core]! * Math.trunc(defence.base + defence.add));
   }
+  if (profession === 7) {
+    const critDamage = values.get(211)!, crit = values.get(201)!;
+    crit.add += (critDamage.base + critDamage.add) * 0.35;
+  }
   const properties = [...values].map(([group, { base, add }]) => {
     const ratio = percentTotals.has(group);
     const decimals = ratio ? 1 : group === 305 ? 2 : 0;

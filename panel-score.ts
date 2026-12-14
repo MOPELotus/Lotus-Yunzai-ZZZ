@@ -24,7 +24,7 @@ const rules: Readonly<Record<string, { weights: NamedWeights; match: (build: Bui
     crit < 2 && attack >= 2400 && (mastery >= 180 && proficiency >= 200 ||
       mastery >= 120 && proficiency >= 300 || mastery >= 150 && proficiency >= 250) },
   "命破·双爆": { weights: { 11102: 0.5, 12102: 0.25, 20103: 1, 21103: 1, element: 1 }, match: () => true },
-  "锋御·双爆": { weights: { 13102: 1, 20103: 1, 21103: 0.75, 23103: 1, 23203: 0.25, element: 1 }, match: () => true },
+  "锋御·双爆": { weights: { 13102: 1, 20103: 1, 21103: 0.75, 23103: 1, 23203: 0.3, element: 1 }, match: () => true },
   "辅助·双爆": { weights: supportCrit, match: ({ crit, proficiency }) => crit >= 1.5 && proficiency < 200 },
   "辅助·攻击": { weights: supportAttack, match: ({ crit }) => crit >= 1.5 },
   "辅助·异常": { weights: supportAnomaly, match: ({ crit, proficiency }) => crit < 2 && proficiency >= 200 },

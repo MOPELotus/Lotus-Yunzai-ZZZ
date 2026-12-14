@@ -25,3 +25,23 @@ test("Enka 两件套计入防御或能量自动回复，忽略未知属性和空
   }
   expect(tables.partners["1691"]).toBeDefined();
 });
+
+test("Enka 锋御暴伤转暴击在装备加成后且格式化前计算", async () => {
+ const tables=(await loadEnkaPanelTables(undefined))!;
+ for(const Id of [1601,1611]) {
+  const raw={Id,Level:60,TalentLevel:0,PromotionLevel:6,CoreSkillEnhancement:0,Weapon:{Id:0},EquippedList:[{Slot:4,Equipment:{Id:34344,Level:0,MainStatList:[{PropertyId:21103,PropertyValue:960}],RandomPropertyList:[]}}]};
+  const actual=buildZzzPanelDetail(formatEnkaPanel(raw,tables)!);
+  const without=buildZzzPanelDetail(formatEnkaPanel(raw,{...tables,partners:{...tables.partners,[Id]:{...panelObject(tables.partners[Id]),WeaponType:'1'}}})!);
+  const get=(d:typeof actual,id:number)=>Number.parseFloat(d.properties.find(p=>p.id===id)!.value);
+  expect(get(actual,201)).toBeCloseTo(get(without,201)+get(actual,211)*0.35,1);
+  expect(get(actual,201)).toBeGreaterThan(get(without,201));
+ }
+});
+
+test("3.4 评分按锋御穿透权重及知更鸟生命回复规则选取",async()=>{
+ const {buildZzzPanelWeights}=await import('./panel-score.ts');const tables=(await loadEnkaPanelTables(undefined))!;
+ const avatar=(Id:number)=>formatEnkaPanel({Id,Level:60,TalentLevel:0,PromotionLevel:6,CoreSkillEnhancement:0,Weapon:{Id:0}},tables)!;
+ const day=avatar(1601),robin=avatar(1661);
+ expect(buildZzzPanelWeights(day,buildZzzPanelDetail(day).properties)!.weights[23203]).toBe(0.3);
+ expect(buildZzzPanelWeights(robin,buildZzzPanelDetail(robin).properties)!.weights).toMatchObject({11102:1,12102:0,20103:0.5,21103:0.5,30502:1});
+});

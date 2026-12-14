@@ -118,10 +118,12 @@ export const characterRules: Readonly<Partial<Record<number, CharacterRule>>> = 
   1561: [$t("panel-score-data.text_0c3adf1f61")],
   1571: [$t("panel-score-data.text_2e090b0699")],
   1581: {weights: {11102: 0, 12102: 1, 12202: 0, 13102: 0, 20103: 0, 21103: 0, 23103: 1, 23203: 0.25, 30502: 0, 31203: 1, 31402: 0, element: 0}},
+  1601: [$t("panel-score-data.text_b0714708ab")],
   1611: [$t("panel-score-data.text_b0714708ab")],
   1621: [$t("panel-score-data.text_2e090b0699")],
   1631: [$t("panel-score-data.text_7e4aa8b10f")],
   1641: [$t("panel-score-data.text_8e0631f66a")],
+  1661: {weights: {11102: 1, 12102: 0, 12202: 0, 13102: 0, 20103: 0.5, 21103: 0.5, 23103: 0, 23203: 0, 30502: 1, 31203: 0, 31402: 0, element: 0}},
   2011: {weights: {}},
   2021: {weights: {}},
 };
