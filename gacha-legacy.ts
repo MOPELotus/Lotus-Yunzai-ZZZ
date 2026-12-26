@@ -1,3 +1,4 @@
+import { samePath } from "../../packages/storage/private-path.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -189,7 +190,7 @@ async function readFileSnapshot(directory: string, uid: string, qq?: string) {
   const parent = qq === undefined ? physicalRoot : join(physicalRoot, qq);
   const parentInfo = qq === undefined ? currentRoot : await statIfPresent(parent);
   if (!parentInfo) return;
-  if (!parentInfo.isDirectory() || await realpath(parent) !== parent) invalid(qq === undefined ? $t("gacha-legacy.text_42ee2863b6") : $t("gacha-legacy.text_c4880d0af6"));
+  if (!parentInfo.isDirectory() || !samePath(await realpath(parent), parent)) invalid(qq === undefined ? $t("gacha-legacy.text_42ee2863b6") : $t("gacha-legacy.text_c4880d0af6"));
   const file = join(parent, `${uid}.json`);
   const expected = await statIfPresent(file);
   if (!expected) return;
@@ -206,7 +207,7 @@ async function readFileSnapshot(directory: string, uid: string, qq?: string) {
       if (!bytesRead) changed();
       offset += bytesRead;
     }
-    if (!sameFile(info, await statIfPresent(file)) || await realpath(parent) !== parent) changed();
+    if (!sameFile(info, await statIfPresent(file)) || !samePath(await realpath(parent), parent)) changed();
     const latestParent = await statIfPresent(parent);
     if (!latestParent?.isDirectory() || latestParent.dev !== parentInfo.dev || latestParent.ino !== parentInfo.ino) changed();
     return bytes;

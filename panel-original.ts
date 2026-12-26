@@ -1,3 +1,4 @@
+import { samePath } from "../../packages/storage/private-path.ts";
 import { matchesScopedBusinessIdentity, type ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
 import type { ProtocolIncomingMessage } from "../../lib/adapters/optional-protocol.ts";
 import type { ProtocolDeliveredReceipt } from "../../lib/messages.ts";
@@ -114,7 +115,7 @@ async function roleDirectory(root: string | undefined, relative: string) {
   const resolved = await realpath(root).catch(() => undefined);
   if (!resolved) return;
   const directory = join(resolved, relative);
-  if (await realpath(directory).catch(() => undefined) === directory) return directory;
+  if (samePath(await realpath(directory).catch(() => undefined), directory)) return directory;
 }
 
 async function readGalleryImage(root: string | undefined, path: string) {

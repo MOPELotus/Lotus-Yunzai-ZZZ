@@ -1,3 +1,4 @@
+import { samePath } from "../../packages/storage/private-path.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("zzz", messageCatalog.messages);
@@ -66,7 +67,7 @@ async function readCopy(file: string) {
     const latest = await lstat(file);
     if (!latest.isFile() || latest.ino !== stat.ino || latest.dev !== stat.dev ||
         latest.size !== stat.size || latest.mtimeMs !== stat.mtimeMs || latest.ctimeMs !== stat.ctimeMs ||
-        await realpath(parent) !== physical) throw new Error($t("monthly-handback.text_55716801e2"));
+        !samePath(await realpath(parent), physical)) throw new Error($t("monthly-handback.text_55716801e2"));
     return decode(bytes);
   } finally {
     await handle.close();

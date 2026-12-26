@@ -1,3 +1,4 @@
+import { samePath } from "../../packages/storage/private-path.ts";
 import { builtinResourceDirectory } from "../../lib/builtin-resources.ts";
 import { isScopedBusinessIdentity, type GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
@@ -57,7 +58,7 @@ async function galleryBase(root: string, relatives: readonly string[], create = 
     if (create) await mkdir(child, { mode: 0o755 }).catch(error => {
       if (error.code !== "EEXIST") throw error;
     });
-    if (await realpath(child).catch(() => undefined) !== child) return;
+    if (!samePath(await realpath(child).catch(() => undefined), child)) return;
     if (!(await lstat(child)).isDirectory()) return;
     base = child;
   }
