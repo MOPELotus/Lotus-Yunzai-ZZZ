@@ -271,6 +271,10 @@
     "gacha.error": {
       "description": "抽卡更新失败诊断",
       "source": "index.ts"
+    },
+    "curtain": {
+      "description": "绝区零启幕编演战绩查询与分页展示",
+      "source": "plugins/zzz/curtain.ts"
     }
   },
   "messages": {
@@ -1417,7 +1421,37 @@
     "tuning-result-card.scoped_failure": "当前账号 · 档案 {profileId}\n{reason}",
     "challenge-reminder.protocol_task_failed": "当前协议暂时无法建立绝区零提醒投递任务，请稍后重试。",
     "index.scoped_group_only": "请在群聊或频道中使用该命令。",
-    "index.group_members_unavailable": "当前会话暂时无法核对群成员，请稍后重试。"
+    "index.group_members_unavailable": "当前会话暂时无法核对群成员，请稍后重试。",
+    "curtain.title": "启幕编演",
+    "curtain.invalid": "启幕编演响应字段无效：{field}",
+    "curtain.own": "仅支持在私聊或群聊中查询本人档案的启幕编演记录",
+    "curtain.empty": "{period}暂无启幕编演记录",
+    "curtain.changed": "查询期间所选档案发生变化，请重试",
+    "curtain.failed": "启幕编演记录读取失败",
+    "curtain.page": "第 {page}/{pages} 页",
+    "curtain.pageRange": "页码超出范围，共 {pages} 页",
+    "curtain.periodCurrent": "本期",
+    "curtain.periodPrevious": "上期",
+    "curtain.totalScore": "第四幕最佳总得分 {score}",
+    "curtain.rank": "排名前 {rank}",
+    "curtain.time": "{start} 至 {end}",
+    "curtain.record": "场次 {number}",
+    "curtain.score": "得分 {score}",
+    "curtain.rate": "评级 {rate}",
+    "curtain.clearTime": "通关时间 {time}",
+    "curtain.noTeam": "暂无队伍记录",
+    "curtain.more": "发送 {command} 查看下一页",
+    "curtain.noEnding": "暂无结局记录",
+    "curtain.team": "{number}队",
+    "curtain.bond": "羁绊",
+    "curtain.bondCount": "适用代理人数 {count}",
+    "curtain.endingAvailable": "已有结局记录",
+    "curtain.remaining": "剩余时间 {time}",
+    "curtain.over42Days": "42天以上",
+    "curtain.durationDays": "{days}天{hours}时",
+    "curtain.durationHours": "{hours}时{minutes}分",
+    "curtain.lessMinute": "不足1分钟",
+    "curtain.refreshDelay": "官方战绩存在刷新延迟，以游戏内为准"
   },
   "parameters": {
     "challenge-rank-card.text_85b772fa7e": {

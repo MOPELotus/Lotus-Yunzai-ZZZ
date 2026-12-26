@@ -40,6 +40,8 @@ import { renderZzzDeadly } from "./deadly-card.ts";
 import { renderZzzHollowZero, zzzHollowText, zzzHollowTitles } from "./hollow-zero-card.ts";
 import { holoBossDuration, renderZzzHoloBoss } from "./holo-boss-card.ts";
 import { renderZzzVoidFront } from "./void-front-card.ts";
+import { normalizeZzzCurtain, zzzCurtainCommand, zzzCurtainPage } from "./curtain.ts";
+import { renderZzzCurtain, zzzCurtainText } from "./curtain-card.ts";
 import { createZzzCinema, zzzCinemaCommand } from "./cinema.ts";
 import { createZzzMonthlyArchive } from "./monthly-archive.ts";
 import { createZzzMonthlyCommands, zzzMonthlyCommand } from "./monthly-command.ts";
@@ -88,7 +90,7 @@ const hollowHelp = /^#绝区零(?:零号空洞|零号|空洞)$/u;
 const hollowCommand = /^#绝区零(枯萎苗圃|枯萎|苗圃|迷失之地|迷失)\s*([1-9]\d{0,2})?$/u;
 const zenkovCommand = /^#绝区零(?:迷宫诡域|迷宫|诡域|搜打撤|塔科夫|塔可夫|塔克夫|鸭科夫|绝科夫)(战绩|记录|详情|回顾)?\s*([1-9]\d{0,2})?(?:\s*页\s*([1-9]\d{0,5}))?$/u;
 const explorationCommand = /^#绝区零(?:区域收集|收集|探索度|探索)\s*([1-9]\d{0,2})?(?:\s*页\s*([1-9]\d{0,5}))?$/u;
-const legacyPrefix = /^(?:[#/](?:zzz|绝区零)(?:zzz|绝区零)?|[%％](?:zzz|绝区零)?|zzz|绝区零)(?=(?:更新|刷新|获取)?抽卡|(?:全部|武器|音擎|常驻|邦布|代理人)|逐抽记录|card|卡片|个人信息|角色|拟真鏖战试炼|鏖战|爬塔|枯萎|苗圃|迷失|零号|空洞|迷宫|诡域|搜打撤|塔[科可克]夫|鸭科夫|绝科夫|区域收集|收集|探索|monthly|菲林|邦布券|收入|月报|(?:本期|当期|上期|往期)?(?:式舆|深渊|防卫|危局|强袭|拟境|湮灭|临界|推演))/iu;
+const legacyPrefix = /^(?:[#/](?:zzz|绝区零)(?:zzz|绝区零)?|[%％](?:zzz|绝区零)?|zzz|绝区零)(?=(?:更新|刷新|获取)?抽卡|(?:全部|武器|音擎|常驻|邦布|代理人)|逐抽记录|card|卡片|个人信息|角色|拟真鏖战试炼|鏖战|爬塔|枯萎|苗圃|迷失|零号|空洞|迷宫|诡域|搜打撤|塔[科可克]夫|鸭科夫|绝科夫|区域收集|收集|探索|monthly|菲林|邦布券|收入|月报|(?:本期|当期|上期|往期)?(?:式舆|深渊|防卫|危局|强袭|拟境|湮灭|临界|推演|启幕|编演))/iu;
 const help = [
   $t("index.gacha_pool_help"),
   $t("index.text_8efe873b92"),
@@ -453,6 +455,41 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
     }
   }
 
+  async function curtainRecord(context: GachaContext, request: NonNullable<ReturnType<typeof zzzCurtainCommand>>) {
+    const owner = ZzzBusinessOwner(context, profiles);
+    if (!owner || context.isDelegated || !["private", "group"].includes(context.message_type ?? "")) return $t("curtain.own");
+    const { profileId, scheduleType, page } = request;
+    const qq = String(owner);
+    try {
+      const source = await profiles.requestSelectedContext(qq, profileId, "zzz");
+      const raw = await client.fetchZzzCurtain(source, { scheduleType, signal });
+      const snapshot = normalizeZzzCurtain(raw.data, raw);
+      if (snapshot.status === "empty") return $t("curtain.empty", {
+        period: $t(scheduleType === 2 ? "curtain.periodPrevious" : "curtain.periodCurrent"),
+      });
+      const view = zzzCurtainPage(snapshot, page);
+      if (!view.records) return $t("curtain.pageRange", { pages: view.pages });
+      const command = `%${scheduleType === 2 ? "上期" : ""}启幕编演${zzzCommandProfileSuffix(profileId)}`;
+      const image = await renderZzzCurtain(snapshot, source.role, page, command, {
+        signal, qq, inlineImageByteLimit: context.inlineImageByteLimit, legacyResources: zzzResourceDirectory(),
+      }).catch(() => undefined);
+      if (signal.aborted) return [];
+      const active = await profiles.requestSelectedContext(qq, profileId, "zzz").catch(() => undefined);
+      if (signal.aborted) return [];
+      if (!active || active.revision !== raw.revision || active.role.uid !== raw.uid || active.role.region !== source.role.region) return $t("curtain.changed");
+      return image ? { type: "image" as const, file: image.png } : zzzCurtainText(snapshot, page, command);
+    } catch (error) {
+      if (signal.aborted) return [];
+      if (error instanceof ProfileError) {
+        if (error.code === "missing" || error.code === "login-required") return $t("index.text_76720712c8", { profileId });
+        if (error.code === "role-missing") return $t("index.text_f4a9dc8367", { profileId });
+      }
+      if (error instanceof GameRecordRequestError || error instanceof HoyoRequestError && ["refresh", "invalid-input", "api"].includes(error.code)) return error.message;
+      if (error instanceof HoyoRequestError && error.code === "profile-changed") return $t("curtain.changed");
+      return $t("curtain.failed");
+    }
+  }
+
   async function battleRecord(context: GachaContext, profileId: number, scheduleType: 1 | 2,
     mode: "shiyu" | "deadly" | "holoBoss" | "voidFront" | "climbingTower" | ZzzHollowMode) {
     const name = { shiyu: $t("index.text_f718dc4321"), deadly: $t("index.text_4b7b8e83d9"), holoBoss: $t("index.text_29e80a0630"), voidFront: $t("index.text_86bf7c9458"),
@@ -782,6 +819,8 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
         if (profileId <= MAX_PROFILE_ID) return battleRecord(context, profileId, 1, "climbingTower");
         return;
       }
+      const curtain = zzzCurtainCommand(command);
+      if (curtain) return curtainRecord(context, curtain);
       const shiyu = shiyuCommand.exec(command);
       const deadly = shiyu ? null : deadlyCommand.exec(command);
       const holoBoss = shiyu || deadly ? null : holoBossCommand.exec(command);

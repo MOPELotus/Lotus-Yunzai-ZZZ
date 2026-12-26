@@ -25,3 +25,9 @@
 上游 `95bd847c` 将休琪、塞西莉亚及相关音擎调整标为 3.5 Beta。音擎 14169 的名称仍为占位符，正式名称及数值待核。
 
 相关属性修复与评分规则按需范围适配自上游 ZZZure/ZZZ-Plugin（提交 0dd0db4a7a2ae9683fe1b5826ffe8d42c9cdde8e，许可证 AGPL-3.0），本次采用锋御暴伤35%转初始暴击率修复、锋御穿透值评分权重0.3以及挽昼及知更鸟评分规则；本仓库仅进行范围适配并保留历史采用点，保持原有许可证与素材来源不变，并非整仓同步。
+
+### 启幕编演
+
+- **固定来源与许可**：参考 [ZZZure/ZZZ-Plugin@232dc9373ab7ad110baee67aee35e0ebf80772bf](https://github.com/ZZZure/ZZZ-Plugin/tree/232dc9373ab7ad110baee67aee35e0ebf80772bf)（AGPL-3.0），实际参考 `dist/apps/voidFrontBattlePeriod.js`、`dist/model/voidFrontBattlePeriod.js` 与 `dist/lib/mysapi/tool.js`。
+- **接口与素材采用**：独立接入 `GET /event/game_record_zzz/api/zzz/void_front_battle_period_detail_v2`（`schedule_type` 1/2，`lang=zh-cn&uid&region`）；采用原生 Skia 新分页排版，页脚为 `Lotus-Yunzai · 绝区零`，复用已有背景、字体、图标及官方头像，未复制新增游戏素材。
+- **验证边界**：基于人工 fixture 完成 13 项测试（239 断言），覆盖真实模块派发至独立 v2、参数与默认档案、拒绝代查、模型字段、异常边界及分页，i18n 通过；两页已在物理 NVIDIA RTX A4000（Vulkan/580.196.07）渲染输出并实际查看。测试数据为人工 fixture，不能视为真实官方返回；真实账号记录尚未验证，不代表任何游戏版本全量同步。
