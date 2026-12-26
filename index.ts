@@ -3,7 +3,7 @@ import { createOpaqueZzzChallengeRanks } from "./opaque-group-challenge.ts";
 import { createOpaqueZzzChallengeReader } from "./opaque-group-challenge-reader.ts";
 import type { QqBotGroupProfileProvider } from "../../lib/adapters/qqbot-group-profiles.ts";
 import { createScopedZzzReminderWorker } from "./scoped-reminder-runtime.ts";
-import { bindZzzBusinessScope, ZzzBusinessOwner, ZzzBusinessDirectory, ZzzBusinessScope } from "./business-identity.ts";
+import { bindZzzBusinessScope, ZzzBusinessOwner, ZzzBusinessDirectory, ZzzBusinessScope, ZzzBusinessArchiveOptions } from "./business-identity.ts";
 import type { GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
 import { withGachaDiagnostics, diagnoseGachaFailure, gachaDiagnosticStage, observeGachaTransport } from '../../packages/hoyo-client/gacha-diagnostics.ts';
 import { splitGachaPoolPages } from "../../lib/gacha-pool-pages.ts";
@@ -72,6 +72,7 @@ import { renderZzzTuningResult } from "./tuning-result-card.ts";
 import { createZzzTuningSync, ZzzTuningHistoryChangedError } from "./tuning-sync.ts";
 import { renderZzzZenkov, zzzZenkovFollowUp, zzzZenkovText } from "./zenkov-card.ts";
 import { zzzCommandProfileSuffix } from "./profile-command.ts";
+import { createZzzPayLogCommand, matchZzzPayLog } from "./pay-log-command.ts";
 
 const updateCommand = /^#绝区零(?:更新|刷新)抽卡(?:记录|链接)?([1-9]\d{0,2})?$/u;
 const viewCommand = /^#绝区零(?:(?:抽卡|全部)(?:记录|分析|统计)|(?:全部)?(角色|代理人|武器|音擎|常驻|邦布|角色回响|武器回响|音擎回响)池?(?:全部)?(?:记录|分析|统计))([1-9]\d{0,2})?$/u;
@@ -155,6 +156,8 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
   const monthlyDirectory = ZzzBusinessDirectory(profiles, "monthly", defaultMonthlyDirectory);
   const client = createProfileHoyoClient(profiles, hoyoTransport);
   const inventory = createZzzInventoryQuery(profiles, client, signal);
+  const payLog = createZzzPayLogCommand(profiles, signal, { lockFile, transport: hoyoTransport,
+    ...ZzzBusinessArchiveOptions(profileScope) });
   const legacyMonthly = profileScope ? undefined : Bun.env.LOTUS_ZZZ_LEGACY_MONTHLY_DIR?.trim();
   const monthly = createZzzMonthlyCommands(profiles, client,
     createZzzMonthlyArchive(monthlyDirectory, profileScope ? [] : legacyMonthly ? [legacyMonthly] : monthlyLegacyDirectories, lockFile, profileScope), signal);
@@ -730,6 +733,7 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
     gachaUpdate,
     fallbackFeatures(context: Pick<GachaContext, "normalizedMessage" | "profileOwner" | "user_id">) {
       if (profileScope && ZzzBusinessOwner(context, profiles) !== profileScope.owner) return [];
+      if (matchZzzPayLog(context.normalizedMessage)) return [$t("index.pay-log")];
       const command = context.normalizedMessage.replace(legacyPrefix, "#绝区零");
       if ([helpCommand, generateLinkCommand, linkCommand, updateCommand, linkedViewCommand, viewCommand, zzzInventoryCommand].some(rule => rule.test(command)) ||
           command.trim() === "取消" || isZzzGachaLinkMessage(command)) return [$t("index.text_5f636b7036")];
@@ -737,6 +741,8 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
     },
     async fallback(_message: string, context: GachaContext) {
       if (profileScope && ZzzBusinessOwner(context, profiles) !== profileScope.owner) return;
+      const payLogRequest = matchZzzPayLog(context.normalizedMessage);
+      if (payLogRequest) return payLog(payLogRequest, context);
       const recallSetting = recall.setting(context.normalizedMessage, context);
       if (recallSetting !== undefined) return recallSetting;
       const inventoryRequest = zzzInventoryCommand.exec(context.normalizedMessage);

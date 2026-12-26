@@ -1,0 +1,380 @@
+{
+  "TRY": {
+    "prices": [
+      29.99,
+      149.99,
+      459.99,
+      919.99,
+      1499.99,
+      2999.99,
+      149.99,
+      299.99,
+      599.99
+    ],
+    "source": {
+      "kind": "archive",
+      "url": "https://stardb.gg/zh-cn/posts/oneiric-shard-prices",
+      "date": "2024-07-10",
+      "scope": "cross-game-region-reference",
+      "upstream": "https://github.com/kissnavel/genshin/blob/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f/model/payLogPrices.js"
+    }
+  },
+  "JPY": {
+    "prices": [
+      120,
+      610,
+      1840,
+      3680,
+      6100,
+      12000,
+      610,
+      1220,
+      2480
+    ],
+    "gifts": [
+      120,
+      610,
+      1220,
+      1840
+    ],
+    "source": {
+      "kind": "verified",
+      "url": "https://gamewith.jp/zenless/456377",
+      "scope": "cross-game-region-reference",
+      "upstream": "https://github.com/kissnavel/genshin/blob/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f/model/payLogPrices.js",
+      "checks": [
+        "https://buffget.com/zh-CN/news/genshin-impact-8-percent-bonus-coupon-dec-15-2026-guide",
+        "https://stardb.gg/zh-cn/posts/oneiric-shard-prices",
+        "https://ultra-pay.co.jp/arekore/2227/",
+        "https://wikiwiki.jp/star-rail/ナナシの勲功",
+        "https://game8.jp/houkaistarrail/525195"
+      ]
+    }
+  },
+  "USD": {
+    "prices": [
+      0.99,
+      4.99,
+      14.99,
+      29.99,
+      49.99,
+      99.99,
+      4.99,
+      9.99,
+      19.99
+    ],
+    "upgrade": 11.99,
+    "gifts": [
+      0.99,
+      4.99,
+      9.99,
+      14.99,
+      14.99
+    ],
+    "source": {
+      "kind": "observed",
+      "url": "https://sdk.hoyoverse.com/payment/genshin/index.html",
+      "date": "2026-12-24",
+      "scope": "cross-game-region-reference",
+      "upstream": "https://github.com/kissnavel/genshin/blob/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f/model/payLogPrices.js",
+      "checks": [
+        "https://sdk.hoyoverse.com/payment/zenless/index.html",
+        "https://honkai-star-rail.fandom.com/wiki/Oneiric_Shard",
+        "https://stardb.gg/zh-cn/posts/oneiric-shard-prices",
+        "https://game8.co/games/Honkai-Star-Rail/archives/412795",
+        "https://honkai-star-rail.fandom.com/wiki/Nameless_Honor/2026-12-23"
+      ]
+    }
+  },
+  "EUR": {
+    "prices": [
+      0.99,
+      4.99,
+      14.99,
+      29.99,
+      49.99,
+      99.99,
+      4.99,
+      9.99,
+      19.99
+    ],
+    "source": {
+      "kind": "verified",
+      "url": "https://buffget.com/news/genshin-impact-december-2026-calendar-7-3-livestream-times-7-2-deadlines-official-giveaways",
+      "scope": "cross-game-region-reference",
+      "upstream": "https://github.com/kissnavel/genshin/blob/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f/model/payLogPrices.js",
+      "checks": [
+        "https://forum.gamespodcast.de/threads/runde-349-anatomie-eines-erfolges.7754/#post-196318",
+        "https://www.gutefrage.net/frage/genshin-impact-ps4-preise"
+      ]
+    }
+  },
+  "KRW": {
+    "prices": [
+      1200,
+      5900,
+      19000,
+      37000,
+      65000,
+      119000,
+      5900,
+      12000,
+      25000
+    ],
+    "upgrade": 15000,
+    "source": {
+      "kind": "verified",
+      "url": "https://genshin-impact.fandom.com/wiki/Genesis_Crystal",
+      "scope": "cross-game-region-reference",
+      "upstream": "https://github.com/kissnavel/genshin/blob/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f/model/payLogPrices.js",
+      "checks": [
+        "https://kin.naver.com/qna/detail.naver?d1id=2&dirId=210&docId=479869142&enc=utf8#answer2",
+        "https://dark.namu.moe/w/원신/기행#s-2.1"
+      ]
+    }
+  },
+  "IDR": {
+    "prices": [
+      16500,
+      81000,
+      255000,
+      489000,
+      815000,
+      1629000,
+      81000,
+      162000,
+      335000
+    ],
+    "source": {
+      "kind": "snapshot",
+      "url": "https://buffget.com/zh-CN/news/genshin-impact-8-percent-bonus-coupon-dec-15-2026-guide",
+      "date": "2026-11-27",
+      "scope": "cross-game-region-reference",
+      "upstream": "https://github.com/kissnavel/genshin/blob/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f/model/payLogPrices.js"
+    }
+  },
+  "PHP": {
+    "prices": [
+      55,
+      280,
+      830,
+      1670,
+      2800,
+      5500,
+      280,
+      560,
+      1110
+    ],
+    "source": {
+      "kind": "snapshot",
+      "url": "https://buffget.com/zh-CN/news/genshin-impact-8-percent-bonus-coupon-dec-15-2026-guide",
+      "date": "2026-11-27",
+      "scope": "cross-game-region-reference",
+      "upstream": "https://github.com/kissnavel/genshin/blob/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f/model/payLogPrices.js"
+    }
+  },
+  "BRL": {
+    "prices": [
+      4.9,
+      25.9,
+      76.9,
+      154.9,
+      254.9,
+      499.9,
+      25.9,
+      49.9,
+      99.9
+    ],
+    "source": {
+      "kind": "snapshot",
+      "url": "https://buffget.com/zh-CN/news/genshin-impact-8-percent-bonus-coupon-dec-15-2026-guide",
+      "date": "2026-11-27",
+      "scope": "cross-game-region-reference",
+      "upstream": "https://github.com/kissnavel/genshin/blob/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f/model/payLogPrices.js"
+    }
+  },
+  "HKD": {
+    "prices": [
+      8,
+      38,
+      118,
+      228,
+      388,
+      788,
+      38,
+      78,
+      158
+    ],
+    "source": {
+      "kind": "combined",
+      "url": "https://stardb.gg/zh-cn/posts/oneiric-shard-prices",
+      "scope": "cross-game-region-reference",
+      "upstream": "https://github.com/kissnavel/genshin/blob/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f/model/payLogPrices.js",
+      "checks": [
+        "https://ngabbs.com/read.php?page=1&tid=30991730&rand=811"
+      ]
+    }
+  },
+  "TWD": {
+    "prices": [
+      33,
+      170,
+      490,
+      990,
+      1690,
+      3290,
+      170,
+      330,
+      670
+    ],
+    "source": {
+      "kind": "combined",
+      "url": "https://stardb.gg/zh-cn/posts/oneiric-shard-prices",
+      "scope": "cross-game-region-reference",
+      "upstream": "https://github.com/kissnavel/genshin/blob/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f/model/payLogPrices.js",
+      "checks": [
+        "https://www.pttweb.cc/bbs/C_Chat/M.1683627265.A.CE4",
+        "https://www.pttweb.cc/bbs/MiHoYo/M.1630207470.A.A4A",
+        "https://pttcomics.com/C_Chat/t/46106627?sort=msg"
+      ]
+    }
+  },
+  "THB": {
+    "prices": [
+      35,
+      179,
+      549,
+      1100,
+      1800,
+      3700,
+      179,
+      349,
+      729
+    ],
+    "source": {
+      "kind": "verified",
+      "url": "https://beta.byteside.one/gaming/fillup-compare-genshin/",
+      "scope": "cross-game-region-reference",
+      "upstream": "https://github.com/kissnavel/genshin/blob/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f/model/payLogPrices.js",
+      "checks": [
+        "https://stardb.gg/zh-cn/posts/oneiric-shard-prices",
+        "https://genshin-impact.fandom.com/wiki/Genesis_Crystal"
+      ]
+    }
+  },
+  "MYR": {
+    "prices": [
+      3.9,
+      19.9,
+      59.9,
+      129.9,
+      199.9,
+      399.9,
+      19.9,
+      39.9,
+      79.9
+    ],
+    "source": {
+      "kind": "verified",
+      "url": "https://genshin-impact.fandom.com/wiki/Genesis_Crystal",
+      "scope": "cross-game-region-reference",
+      "upstream": "https://github.com/kissnavel/genshin/blob/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f/model/payLogPrices.js",
+      "checks": [
+        "https://forum.lowyat.net/topic/5034282/+640",
+        "https://stardb.gg/zh-cn/posts/oneiric-shard-prices"
+      ]
+    }
+  },
+  "SGD": {
+    "prices": [
+      1.48,
+      6.98,
+      21.98,
+      44.98,
+      68.98,
+      148.98,
+      6.98,
+      14.98,
+      29.98
+    ],
+    "source": {
+      "kind": "combined",
+      "url": "https://genshin-impact.fandom.com/wiki/Genesis_Crystal?diff=1367519&oldid=1367350",
+      "scope": "cross-game-region-reference",
+      "upstream": "https://github.com/kissnavel/genshin/blob/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f/model/payLogPrices.js",
+      "checks": [
+        "https://stardb.gg/zh-cn/posts/oneiric-shard-prices",
+        "https://forums.hardwarezone.com.sg/threads/gpgt-genshin-impact-is-everywhere.6393907/page-6"
+      ]
+    }
+  },
+  "GBP": {
+    "prices": [
+      0.99,
+      4.99,
+      14.99,
+      29.99,
+      49.99,
+      99.99,
+      4.99,
+      9.99,
+      19.99
+    ],
+    "source": {
+      "kind": "verified",
+      "url": "https://zenless-zone-zero.fandom.com/wiki/Monochrome_Market#Regional_Pricing",
+      "scope": "cross-game-region-reference",
+      "upstream": "https://github.com/kissnavel/genshin/blob/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f/model/payLogPrices.js",
+      "checks": [
+        "https://www.pocketgamer.com/genshin-impact/which-microtransactions-should-you-buy-in-genshin-impact-if-any/",
+        "https://stardb.gg/zh-cn/posts/oneiric-shard-prices"
+      ]
+    }
+  },
+  "AUD": {
+    "prices": [
+      1.49,
+      7.99,
+      22.99,
+      46.99,
+      79.99,
+      159.99,
+      7.99,
+      14.99,
+      29.99
+    ],
+    "source": {
+      "kind": "combined",
+      "url": "https://genshin-impact.fandom.com/wiki/Genesis_Crystal?commentId=4400000000000513748#AUD_-_PC",
+      "scope": "cross-game-region-reference",
+      "upstream": "https://github.com/kissnavel/genshin/blob/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f/model/payLogPrices.js",
+      "checks": [
+        "https://stardb.gg/zh-cn/posts/oneiric-shard-prices",
+        "https://www.buffget.com/zh-CN/news/honkai-star-rail-oneiric-shards-top-up-dollar027-per-pull"
+      ]
+    }
+  },
+  "RUB": {
+    "prices": [
+      99,
+      449,
+      1390,
+      2790,
+      4690,
+      8990,
+      449,
+      899,
+      1790
+    ],
+    "source": {
+      "kind": "verified",
+      "url": "https://zenless-zone-zero.fandom.com/wiki/Monochrome_Market#Regional_Pricing",
+      "scope": "cross-game-region-reference",
+      "upstream": "https://github.com/kissnavel/genshin/blob/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f/model/payLogPrices.js",
+      "checks": [
+        "https://donatov.blog/post/donat-v-zenless-zone-zero-bp-podpiska-monohromy-i-platnye-nabory-v-zzz",
+        "https://habr.com/ru/companies/ggsel_marketplace/articles/1111290/"
+      ]
+    }
+  }
+}

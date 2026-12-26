@@ -275,6 +275,10 @@
     "curtain": {
       "description": "绝区零启幕编演战绩查询与分页展示",
       "source": "plugins/zzz/curtain.ts"
+    },
+    "pay-log": {
+      "description": "[zzz] 充值记录",
+      "source": "plugins/zzz/pay-log-command.ts"
     }
   },
   "messages": {
@@ -1451,7 +1455,43 @@
     "curtain.durationDays": "{days}天{hours}时",
     "curtain.durationHours": "{hours}时{minutes}分",
     "curtain.lessMinute": "不足1分钟",
-    "curtain.refreshDelay": "官方战绩存在刷新延迟，以游戏内为准"
+    "curtain.refreshDelay": "官方战绩存在刷新延迟，以游戏内为准",
+    "pay-log.title": "{game}充值记录（UID {uid}）",
+    "pay-log.summary": "已识别参考合计：{paid} {currency}｜{amount} {unit}",
+    "pay-log.estimate": "以上金额按参考标价估算，不等于实际付款或终身消费。",
+    "pay-log.international-estimate": "国际服按所选币种地区参考价估算，跨游戏参考价可能与本游戏实际标价不同，不换算人民币且不代表购买日汇率或实际到账金额。",
+    "pay-log.source": "价格来源：{url}",
+    "pay-log.unknown": "另有 {count} 条未识别商品流水已保留。",
+    "pay-log.page": "第 {page}/{pages} 页（共 {count} 条）",
+    "pay-log.row": "{time} | {label} | {amount} {unit} | {price}",
+    "pay-log.no-price": "未识别金额",
+    "pay-log.next": "发送 {command} 页{page} {profile} 查看下一页",
+    "pay-log.empty": "档案 {profile} 尚无充值记录，请先在本人私聊发送 {command}",
+    "pay-log.no-rows": "暂无充值记录。",
+    "pay-log.own-only": "仅限查询本人绑定档案，禁止代查或艾特他人。",
+    "pay-log.private-required": "更新记录、粘贴客服授权链接及变更币种请在本人原生私聊中进行。",
+    "pay-log.invalid-profile": "档案编号无效，请检查后重试。",
+    "pay-log.changed": "当前绑定账号已变化，已终止本次操作，请重新发送命令。",
+    "pay-log.missing-profile": "未找到档案 {profile}，请先登录并绑定角色。",
+    "pay-log.busy": "当前正在处理充值记录，请稍后再试。",
+    "pay-log.wrong-role": "当前绑定角色与所选游戏不匹配，请检查档案。",
+    "pay-log.expired": "客服授权已过期，请重新发起更新并完成授权。",
+    "pay-log.failed": "读取充值记录失败，已保留原有存档。",
+    "pay-log.authorization-failed": "本次客服授权未完成，已停止操作且不会自动重试。",
+    "pay-log.invalid-page": "页码无效，当前共 {pages} 页。",
+    "pay-log.currency": "当前国际服参考币种已设为 {currency}（本人各游戏共用）。",
+    "pay-log.currency-cn": "国服固定按人民币参考价估算，无需切换币种。",
+    "pay-log.currency-list": "支持币种：{currencies}",
+    "pay-log.currency-invalid": "不支持该币种，请从支持列表中选择。",
+    "pay-log.read-failed": "读取已保存充值记录失败，请稍后重试。",
+    "pay-log.product.month.zzz": "绳网会员",
+    "pay-log.product.pass.zzz": "成长计划",
+    "pay-log.product.premium.zzz": "典藏计划",
+    "pay-log.product.upgrade.zzz": "计划升级",
+    "pay-log.product.tier": "{amount} {unit}",
+    "pay-log.unit.zzz": "菲林底片",
+    "pay-log.name.zzz": "绝区零",
+    "index.pay-log": "[zzz] 充值记录"
   },
   "parameters": {
     "challenge-rank-card.text_85b772fa7e": {

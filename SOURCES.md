@@ -31,3 +31,8 @@
 - **固定来源与许可**：参考 [ZZZure/ZZZ-Plugin@232dc9373ab7ad110baee67aee35e0ebf80772bf](https://github.com/ZZZure/ZZZ-Plugin/tree/232dc9373ab7ad110baee67aee35e0ebf80772bf)（AGPL-3.0），实际参考 `dist/apps/voidFrontBattlePeriod.js`、`dist/model/voidFrontBattlePeriod.js` 与 `dist/lib/mysapi/tool.js`。
 - **接口与素材采用**：独立接入 `GET /event/game_record_zzz/api/zzz/void_front_battle_period_detail_v2`（`schedule_type` 1/2，`lang=zh-cn&uid&region`）；采用原生 Skia 新分页排版，页脚为 `Lotus-Yunzai · 绝区零`，复用已有背景、字体、图标及官方头像，未复制新增游戏素材。
 - **验证边界**：基于人工 fixture 完成 13 项测试（239 断言），覆盖真实模块派发至独立 v2、参数与默认档案、拒绝代查、模型字段、异常边界及分页，i18n 通过；两页已在物理 NVIDIA RTX A4000（Vulkan/580.196.07）渲染输出并实际查看。测试数据为人工 fixture，不能视为真实官方返回；真实账号记录尚未验证，不代表任何游戏版本全量同步。
+
+
+### 充值记录
+
+参考固定上游 [kissnavel/genshin@1a9d02a](https://github.com/kissnavel/genshin/tree/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f)的 model/payLogData.js、model/payLogPrices.js、model/payLogCurrency.js。该上游无 LICENSE，未复制代码，仅参考端点、商品名称与数值事实；消费者、模型、映射及文字分页由本项目自行实现，新范围无图像素材，原仓 LICENSE 与其他来源不受影响。仅 fixture 和模拟模块验证，无真人接口验证。
