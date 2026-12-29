@@ -107,5 +107,5 @@ export async function renderZzzCurtain(snapshot: ZzzCurtainSnapshot, role: GameR
     });
     if (page < view.pages) label(ctx, $t("curtain.more", { command: `${command} 页${page + 1}` }), 65, height - 79, 21, { color: "#e8c18e", maxWidth: 865 });
     label(ctx, zzzCardFooter, width / 2, height - 36, 19, { align: "center" });
-  }, 4, options.inlineImageByteLimit, { allowHalfScale: true, mode: options.renderMode ?? "gpu" });
+  }, 4, options.inlineImageByteLimit, { allowHalfScale: true, mode: options.renderMode ?? "auto" });
 }
