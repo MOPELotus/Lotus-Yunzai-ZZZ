@@ -89,7 +89,7 @@ const voidFrontCommand = /^#绝区零(本期|当期|上期|往期)?(?:临界推�
 const climbingTowerCommand = /^#绝区零(?:拟真鏖战试炼|鏖战|爬塔)\s*([1-9]\d{0,2})?$/u;
 const hollowHelp = /^#绝区零(?:零号空洞|零号|空洞)$/u;
 const hollowCommand = /^#绝区零(枯萎苗圃|枯萎|苗圃|迷失之地|迷失)\s*([1-9]\d{0,2})?$/u;
-const zenkovCommand = /^#绝区零(?:迷宫诡域|迷宫|诡域|搜打撤|塔科夫|塔可夫|塔克夫|鸭科夫|绝科夫)(战绩|记录|详情|回顾)?\s*([1-9]\d{0,2})?(?:\s*页\s*([1-9]\d{0,5}))?$/u;
+const zenkovCommand = /^#绝区零(?:迷宫诡域|迷宫|诡域|搜打撤|塔科夫|塔可夫|塔克夫|鸭科夫|绝科夫)(战绩|记录|详情|回顾)?\s*([1-9]\d{0,2})?(?:\s*地图\s*(\d{1,16}))?(?:\s*难度\s*(\d{1,2}))?(?:\s*页\s*([1-9]\d{0,5}))?$/u;
 const explorationCommand = /^#绝区零(?:区域收集|收集|探索度|探索)\s*([1-9]\d{0,2})?(?:\s*页\s*([1-9]\d{0,5}))?$/u;
 const legacyPrefix = /^(?:[#/](?:zzz|绝区零)(?:zzz|绝区零)?|[%％](?:zzz|绝区零)?|zzz|绝区零)(?=(?:更新|刷新|获取)?抽卡|(?:全部|武器|音擎|常驻|邦布|代理人)|逐抽记录|card|卡片|个人信息|角色|拟真鏖战试炼|鏖战|爬塔|枯萎|苗圃|迷失|零号|空洞|迷宫|诡域|搜打撤|塔[科可克]夫|鸭科夫|绝科夫|区域收集|收集|探索|monthly|菲林|邦布券|收入|月报|(?:本期|当期|上期|往期)?(?:式舆|深渊|防卫|危局|强袭|拟境|湮灭|临界|推演|启幕|编演))/iu;
 const help = [
@@ -342,7 +342,8 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
     }
   }
 
-  async function zenkov(context: GachaContext, profileId: number, kind: ZzzZenkovMode, page?: number) {
+  async function zenkov(context: GachaContext, profileId: number, kind: ZzzZenkovMode, page?: number,
+    filters: { mapId?: number; difficulty?: 1 | 2 } = {}) {
     const user = ZzzBusinessOwner(context, profiles);
     if ((context.message_type !== "private" && context.message_type !== "group") || context.isDelegated ||
         !user) {
@@ -352,9 +353,10 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
     const changed = $t("index.text_9d19833de3");
     try {
       const source = await profiles.requestSelectedContext(qq, profileId, "zzz");
-      const record = await client.fetchZzzZenkov(source, { kind, page, signal });
+      const record = await client.fetchZzzZenkov(source, { kind, page, signal, ...filters });
       if (record.status === "empty") return kind === "detail" ? $t("index.text_85d6c7a419") : $t("index.text_9df23feb26");
-      const command = $t("index.text_10d85181ae", { "value1": zzzCommandProfileSuffix(profileId) });
+      const command = $t("index.text_10d85181ae", { "value1": zzzCommandProfileSuffix(profileId) }) +
+        (filters.mapId !== undefined ? ` 地图 ${filters.mapId}` : "") + (filters.difficulty !== undefined ? ` 难度 ${filters.difficulty}` : "");
       if (record.kind === "detail" && record.firstPage > record.pageCount) {
         return $t("index.text_1abb50bdb0", { "pageCount": record.pageCount, "command": command, "value3": record.pageCount });
       }
@@ -813,9 +815,17 @@ export function createModule({ signal, lockFile, zzzPanelRankRoles, zzzReminderR
       if (expedition) {
         const profileId = gameCommandProfileId("zzz", expedition[2]);
         if (profileId > MAX_PROFILE_ID) return;
-        const page = expedition[3] === undefined ? undefined : Number(expedition[3]);
+        const mapId = expedition[3] === undefined ? undefined : Number(expedition[3]);
+        const difficulty = expedition[4] === undefined ? undefined : Number(expedition[4]);
+        const page = expedition[5] === undefined ? undefined : Number(expedition[5]);
+        if ((mapId !== undefined || difficulty !== undefined) && (!expedition[1] ||
+            mapId !== undefined && (!Number.isSafeInteger(mapId) || mapId < 1) ||
+            difficulty !== undefined && difficulty !== 1 && difficulty !== 2)) {
+          return `${$t("index.zenkov-invalid-filters")}\n${$t("index.zenkov-filter-usage")}`;
+        }
         if (!expedition[1] && page !== undefined) return $t("index.text_62a355e2fd", { "value1": zzzCommandProfileSuffix(profileId), "page": page });
-        return zenkov(context, profileId, expedition[1] ? "detail" : "summary", page);
+        return zenkov(context, profileId, expedition[1] ? "detail" : "summary", page,
+          { mapId, difficulty: difficulty as 1 | 2 | undefined });
       }
       if (hollowHelp.test(command)) return $t("index.text_8c44ab8e13");
       const hollow = hollowCommand.exec(command);

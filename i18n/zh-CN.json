@@ -1491,7 +1491,9 @@
     "pay-log.product.tier": "{amount} {unit}",
     "pay-log.unit.zzz": "菲林底片",
     "pay-log.name.zzz": "绝区零",
-    "index.pay-log": "[zzz] 充值记录"
+    "index.pay-log": "[zzz] 充值记录",
+    "index.zenkov-invalid-filters": "筛选参数无效：地图 ID 须为正整数，难度仅支持 1（困难）或 2（地狱），且地图与难度过滤仅适用于迷宫战绩详情查询。",
+    "index.zenkov-filter-usage": "用法：#绝区零迷宫战绩 [档案编号] [地图 <正整数>] [难度 1|2] [页 N]（例：#绝区零迷宫战绩 地图 102 难度 1）"
   },
   "parameters": {
     "challenge-rank-card.text_85b772fa7e": {

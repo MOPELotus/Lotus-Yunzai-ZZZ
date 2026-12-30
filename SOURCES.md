@@ -36,3 +36,5 @@
 ### 充值记录
 
 参考固定上游 [kissnavel/genshin@1a9d02a](https://github.com/kissnavel/genshin/tree/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f)的 model/payLogData.js、model/payLogPrices.js、model/payLogCurrency.js。该上游无 LICENSE，未复制代码，仅参考端点、商品名称与数值事实；消费者、模型、映射及文字分页由本项目自行实现，新范围无图像素材，原仓 LICENSE 与其他来源不受影响。仅 fixture 和模拟模块验证，无真人接口验证。
+
+- SIMNet (https://github.com/PaiGramTeam/SIMNet/commit/351fad5259c38df5b63a56c0b0c4fde555205b5e, MIT)：仅参考官方公开字段与协议事实（紧凑金额字符串、zenkov_detail 的 map_ids[] 与 difficulty 过滤参数），独立 Bun/TS 实现，未复制源码或素材。
