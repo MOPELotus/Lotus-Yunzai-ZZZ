@@ -25,7 +25,7 @@ function ratingIcon(context: Context, art: Art, rating: ZzzShiyuTeam["rating"], 
   else label(context, rating, x + size / 2, y + size / 2, size * 0.52, { color: "#eecc70", align: "center", weight: 800 });
 }
 
-function scoreText(context: Context, art: Art, score: number | undefined, cap: 50000 | 150000, x: number, y: number, size: number) {
+function scoreText(context: Context, art: Art, score: number | undefined, cap: number, x: number, y: number, size: number) {
   const badge = score === cap && art.local.get(`common/images/max_score/${cap}.png`);
   if (badge) {
     const w = cap === 150000 ? 225 : 120;
@@ -70,7 +70,7 @@ function drawTeam(context: Context, art: Art, team: ZzzShiyuTeam, index: number,
 
   teamLabel(context, art, index, 313, y + 36);
   ratingIcon(context, art, team.rating, 653, y + 12, 119);
-  scoreText(context, art, team.score, 50000, 312, y + 111, 37);
+  scoreText(context, art, team.score, team.maxScore ?? 50000, 312, y + 111, 37);
   label(context, $t("shiyu-card.text_d23d0c445b", { "value1": team.challengeTime ?? "—" }), 312, y + 153, 19, { color: "#979797", maxWidth: 424 });
   const buff = team.buff ? $t("shiyu-card.text_e75b3723fe", { "buff": team.buff }) : $t("shiyu-card.text_d1ead74edd");
   label(context, buff, 312, y + 183, 19, { color: "#ccc", maxWidth: 424 });
@@ -85,7 +85,7 @@ function drawLayer(context: Context, art: Art, layer: Layer, snapshot: ZzzShiyuS
   if (featured) {
     const summary = snapshot.overall;
     ratingIcon(context, art, summary?.rating ?? layer.rating, 595, y + 26, 168);
-    const usedWidth = scoreText(context, art, summary?.score, 150000, 75, y + 157, 60);
+    const usedWidth = scoreText(context, art, summary?.score, summary?.maxScore ?? 150000, 75, y + 157, 60);
     if (summary?.rankBasisPoints !== undefined) {
       const rankX = 87 + usedWidth;
       const rank = art.local.get(`common/images/rank_bg/${rankBand(summary.rankBasisPoints)}.png`);

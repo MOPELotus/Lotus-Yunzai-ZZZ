@@ -38,3 +38,6 @@
 参考固定上游 [kissnavel/genshin@1a9d02a](https://github.com/kissnavel/genshin/tree/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f)的 model/payLogData.js、model/payLogPrices.js、model/payLogCurrency.js。该上游无 LICENSE，未复制代码，仅参考端点、商品名称与数值事实；消费者、模型、映射及文字分页由本项目自行实现，新范围无图像素材，原仓 LICENSE 与其他来源不受影响。仅 fixture 和模拟模块验证，无真人接口验证。
 
 - SIMNet (https://github.com/PaiGramTeam/SIMNet/commit/351fad5259c38df5b63a56c0b0c4fde555205b5e, MIT)：仅参考官方公开字段与协议事实（紧凑金额字符串、zenkov_detail 的 map_ids[] 与 difficulty 过滤参数），独立 Bun/TS 实现，未复制源码或素材。
+
+
+- **ZZZure/ZZZ-Plugin 3.0.0（局部适配）**：固定源 [https://github.com/ZZZure/ZZZ-Plugin/tree/1d649136beb46631375cc384b97e135e8035c139](https://github.com/ZZZure/ZZZ-Plugin/tree/1d649136beb46631375cc384b97e135e8035c139)（SHA：`1d649136beb46631375cc384b97e135e8035c139`，许可：`AGPL-3.0`）。保留原 `0dd0db4a` 及其他历史采用点、许可与游戏素材来源，不整仓同步。本次仅在 Lotus-Yunzai 绝区零模块现有 Bun/TS 消费者内做范围适配：式舆等高阶评级（`SS`/`SS+`/`SSS`/`SSS+`）及已知官方枚举别名规范化、提醒阈值与群榜等级顺序；危局/临界/式舆等现有卡片按当前官方记录提供的 `max_score`、`total_max_score` 等明确正数上限字段判定满分，缺字段时沿用既有 fallback，不凭新未知评级推断满分；面板旧存档技能 `type`/等级映射兼容、伤害默认技能按显式主技能→终结技→最高顺序选取、技能说明多段倍率与已知富文本清理；菲林月账 `YY-MM` 与两位年输入兼容及来源名称修正；群排名配置显式 `rank.enable=false` 或 `0` 时优先于白名单及聊天覆盖，缺失设置保持既有行为。保持未知数据拒绝与安全边界；现有 Skia 独立版式不被上游 HTML 重绘覆盖；上游已删除的旧便笺素材本地仍消费，保留固定历史文件与许可。

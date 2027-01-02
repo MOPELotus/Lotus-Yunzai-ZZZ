@@ -133,7 +133,7 @@ function rating(context: Context, art: Art, grade: ZzzVoidFrontRound["rating"], 
   context.shadowColor = grade === "B" ? "#0044d1cc" : grade.startsWith("S") ? "#a7c102cc" : "#c900c9cc";
   context.shadowBlur = size * 0.13;
   if (image) contain(context, image, x, y, size, size);
-  else label(context, grade, x + size / 2, y + size / 2, size * 0.55, { align: "center", color: "#e6b6ff", weight: 800 });
+  else label(context, grade.replace("P", "+"), x + size / 2, y + size / 2, size * (grade.length > 2 ? 0.32 : 0.55), { align: "center", color: "#e6b6ff", weight: 800, maxWidth: size * 1.2, ellipsis: false });
   context.restore();
 }
 

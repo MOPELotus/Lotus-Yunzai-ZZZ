@@ -99,12 +99,12 @@ function member(context: Context, art: Art, row: RankRow, mode: RankMode, y: num
 
   if (row.voidFront) {
     label(context, $t("challenge-rank-card.text_18c6ed8a22"), 489, y + 114, 36, { color: "#ddd", align: "center" });
-    score(context, art, row.score, 663000, 422, y + 163, true);
+    score(context, art, row.score, row.maxScore ?? 663000, 422, y + 163, true);
     return;
   }
   if (mode === "DEADLY_HARD") return;
   label(context, $t("challenge-rank-card.text_18c6ed8a22"), 488, y + 91, 36, { color: "#ddd", align: "center" });
-  score(context, art, row.score, shiyu ? 150000 : 195000, 423, y + 140, true);
+  score(context, art, row.score, row.maxScore ?? (shiyu ? 150000 : 195000), 423, y + 140, true);
   label(context, shiyu ? $t("challenge-rank-card.text_0cc6b0da25") : $t("challenge-rank-card.text_9c55a439d7"), 624, y + 91, 36, { color: "#ddd", align: "center" });
   if (shiyu) badgeRating(context, art, row.rating, 579, y + 112);
   else label(context, String(row.bonus), 624, y + 140, 36, { align: "center" });
@@ -133,7 +133,7 @@ function team(context: Context, art: Art, mode: RankMode, entry: ZzzShiyuTeam | 
   if (isShiyu) {
     const record = entry as ZzzShiyuTeam;
     label(context, record.buff || "—", infoX, y + 66, 28.8, { color: "#ddd", maxWidth: 222 });
-    score(context, art, record.score, 50000, x + 282, y + 65, false);
+    score(context, art, record.score, record.maxScore ?? 50000, x + 282, y + 65, false);
     badgeRating(context, art, record.rating, x + 405, y + 36);
   } else {
     const room = entry as ZzzDeadlyRoom;
@@ -146,7 +146,7 @@ function team(context: Context, art: Art, mode: RankMode, entry: ZzzShiyuTeam | 
     const nameMax = Math.max(85, Math.min(248, 320 - starCount * 23));
     label(context, name, infoX, y + 63, 28.8, { color: "#ddd", maxWidth: nameMax, ellipsis: false });
     const scoreX = infoX + Math.min(nameMax, context.measureText(name).width);
-    const scoreWidth = score(context, art, room.score, 65000, scoreX, y + 63, false);
+    const scoreWidth = score(context, art, room.score, room.maxScore ?? 65000, scoreX, y + 63, false);
     trialStars(context, art, mode, room, scoreX + scoreWidth + 6, y + 63);
   }
   const top = y + (isShiyu ? 100.8 : 94.6);

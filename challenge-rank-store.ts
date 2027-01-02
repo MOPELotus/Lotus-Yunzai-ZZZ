@@ -108,13 +108,15 @@ function configIds(input: unknown) {
 export function parseRankConfig(input: unknown, group: string, override?: boolean) {
   const record = input === undefined ? {} : object(input);
   if (!record) throw new Error($t("challenge-rank-store.text_b7ec08a067"));
+  const master = record.enable ?? true;
+  if (typeof master !== "boolean" && master !== 0 && master !== 1) throw new Error($t("challenge-rank-store.text_40c99b87ba"));
   const configured = record.allow_group ?? true;
   if (typeof configured !== "boolean" && configured !== 0 && configured !== 1) throw new Error($t("challenge-rank-store.text_40c99b87ba"));
   const enable = override ?? Boolean(configured);
   const listed = configIds(enable ? record.black_list : record.white_list).has(group);
   const maximum = Number(record.max_display ?? 15);
   if (!Number.isInteger(maximum)) throw new Error($t("challenge-rank-store.text_6c29616e67"));
-  return { allowed: enable ? !listed : listed, maximum: Math.max(1, Math.min(15, maximum)) };
+  return { allowed: Boolean(master) && (enable ? !listed : listed), maximum: Math.max(1, Math.min(15, maximum)) };
 }
 
 export async function readRankGroupSwitch() {

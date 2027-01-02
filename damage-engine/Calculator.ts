@@ -264,6 +264,12 @@ export class Calculator {
   }
 
   /** 查找指定已注册技能 */
+  find_main_skill() {
+    return this.find_skill('isMain', true)
+      || this.skills.find(skill => !skill.isHide && skill.type === 'RZ')
+      || this.skills.find(skill => !skill.isHide && (skill.type.startsWith('RZ') || skill.name.startsWith('终结技')))
+  }
+
   find_skill<T extends keyof skill>(key: T, value: skill[T]) {
     return this.skills.find(skill => skill[key] === value)
   }
@@ -656,7 +662,7 @@ export class Calculator {
     skill?: skill['type'] | skill
   ): { add: B, del: B, damage: damage, difference: number }[][] {
     if (!skill) {
-      skill = this.find_skill('isMain', true) // 主技能
+      skill = this.find_main_skill()
         || this.calc().sort((a, b) => b.result.expectDMG - a.result.expectDMG)[0]?.skill // 伤害最高技能
     } else if (typeof skill === 'string') {
       const MySkill = this.find_skill('type', skill)

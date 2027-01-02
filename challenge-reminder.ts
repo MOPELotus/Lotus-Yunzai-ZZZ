@@ -1,3 +1,4 @@
+import { zzzBattleRatingAtLeast } from "../../packages/hoyo-client/zzz-shiyu.ts";
 import type { ProtocolBusinessDelivery } from "../../lib/protocol-business-tasks.ts";
 import { ZzzBusinessOwner, ZzzBusinessScope, ZzzBusinessDirectory } from "./business-identity.ts";
 import { createScopedZzzReminderStore } from "./scoped-reminder-store.ts";
@@ -99,7 +100,7 @@ export function renderZzzChallengeStatus(
       const count = result.clearedSRanks ?? (result.status === "empty" ? 0 : undefined);
       const fifth = result.overall?.rating;
       const target = preferences.abyssCheckLevel;
-      const passed = !!target && count !== undefined && (target === 6 ? count === 5 && fifth === "S+" : count >= target);
+      const passed = !!target && count !== undefined && (target === 6 ? count === 5 && zzzBattleRatingAtLeast(fifth, "S+") : count >= target);
       if (!onlyIncomplete || (target > 0 && count !== undefined && !passed && inPeriod(result.period, now, result.region))) {
         lines.push($t("challenge-reminder.text_e48e8362c8", { "value1": count ?? "—", "value2": passed ? " ✓" : "" }));
         if (fifth || target === 0 || target === 6) lines.push($t("challenge-reminder.text_2b69096fc4", { "value1": fifth ?? $t("challenge-reminder.text_484d556139"), "value2": passed && target === 6 ? " ✓" : "" }));

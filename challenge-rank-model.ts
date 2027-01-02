@@ -25,6 +25,7 @@ export interface RankProfile {
 export interface RankRow extends RankProfile {
   readonly periodKey?: string;
   readonly score: number;
+  readonly maxScore?: number;
   readonly bonus: number;
   readonly latest: number;
   readonly expiresAt: number;
@@ -70,7 +71,7 @@ const shiyuLabel = new RegExp(`^${shiyu}$`, "u");
 const voidFrontLabel = new RegExp(`^${voidFront}$`, "u");
 const holoLabel = new RegExp(`^${holo}$`, "u");
 const hardLabel = new RegExp(`^${hard}$`, "u");
-const ratingWeight = { "S+": 5, S: 4, A: 3, B: 2, C: 1, "A+": 0, D: 0 } as const;
+const ratingWeight = { "SSS+": 9, SSS: 8, "SS+": 7, SS: 6, "S+": 5, S: 4, A: 3, B: 2, C: 1, "A+": 0, D: 0 } as const;
 
 export function rankType(mode: RankMode): RankType {
   return mode === "DEADLY_HARD" ? "DEADLY" : mode;
@@ -177,7 +178,7 @@ export function rankRow(mode: RankMode, profile: RankProfile, snapshot: RankSnap
     const cleared = [snapshot.finalStage, ...snapshot.stages].map(stage => zzzChallengeTime(stage.clearedAt, snapshot.region) ?? 0);
     if (cleared.some(time => time <= 0 || time < start || time > now)) return;
     const latest = Math.max(...cleared);
-    return { ...subject, score: snapshot.totalScore, bonus: 0, latest, expiresAt, teams: [],
+    return { ...subject, score: snapshot.totalScore, maxScore: snapshot.maxScore, bonus: 0, latest, expiresAt, teams: [],
       voidFront: { finalStage: snapshot.finalStage, stages: snapshot.stages }, source };
   }
   if (mode === "HOLO_BOSS" && "bosses" in snapshot) {
@@ -193,7 +194,7 @@ export function rankRow(mode: RankMode, profile: RankProfile, snapshot: RankSnap
     if (!teams?.length || !finite(score)) return;
     const rating = snapshot.overall?.rating;
     const latest = Math.max(...teams.map(team => zzzChallengeTime(team.challengeTime, snapshot.region) ?? 0)) || now;
-    return { ...subject, score, bonus: rating ? ratingWeight[rating] ?? 0 : 0, latest, expiresAt, rating, teams, source };
+    return { ...subject, score, maxScore: snapshot.overall?.maxScore, bonus: rating ? ratingWeight[rating] ?? 0 : 0, latest, expiresAt, rating, teams, source };
   }
   if ((mode === "DEADLY" || mode === "DEADLY_HARD") && "trial" in snapshot) {
     const teams = mode === "DEADLY_HARD" ? snapshot.hard : snapshot.trial;
@@ -203,7 +204,7 @@ export function rankRow(mode: RankMode, profile: RankProfile, snapshot: RankSnap
     const bonus = hard ? 0 : snapshot.totalStars;
     if (!finite(score) || !finite(bonus)) return;
     const latest = Math.max(0, ...teams.map(team => zzzChallengeTime(team.clearedAt, snapshot.region) ?? 0)) || now;
-    return { ...subject, score, bonus, latest, expiresAt, teams, source };
+    return { ...subject, score, maxScore: hard ? (snapshot.roomMaxScore !== undefined ? snapshot.roomMaxScore * teams.length : undefined) : snapshot.maxScore, bonus, latest, expiresAt, teams, source };
   }
 }
 

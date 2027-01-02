@@ -17,7 +17,7 @@ export function zzzMonthlyDate(year?: string, month?: string, now = new Date()) 
   const currentMonth = Number(parts.find(item => item.type === "month")?.value);
   const current = currentYear * 100 + currentMonth;
   if (month === "上") return zzzMonthlyKey(currentMonth === 1 ? (currentYear - 1) * 100 + 12 : current - 1);
-  const value = (year ? Number(year) : currentYear) * 100 + Number(month);
+  const value = (year ? Number(year.length === 2 ? `20${year}` : year) : currentYear) * 100 + Number(month);
   return value <= current ? zzzMonthlyKey(value) : undefined;
 }
 

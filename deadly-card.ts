@@ -26,7 +26,7 @@ function drawPercent(context: Context, art: Art, points: number | undefined, x: 
   label(context, `${(points / 100).toFixed(2)}%`, x + 53, y, 21.6, { color: "#222", align: "center" });
 }
 
-function drawScore(context: Context, art: Art, score: number | undefined, cap: 195000 | 65000, x: number, y: number) {
+function drawScore(context: Context, art: Art, score: number | undefined, cap: number, x: number, y: number) {
   const badge = score === cap && art.local.get(`common/images/max_score/${cap}.png`);
   if (badge) {
     const w = cap === 195000 ? 156 : 132;
@@ -60,7 +60,7 @@ function drawOverview(context: Context, art: Art, snapshot: ZzzDeadlySnapshot, n
   context.restore();
   label(context, snapshot.nickname || nickname || $t("deadly-card.text_4efe2edb6d"), 122.4, 105.3, 24, { maxWidth: 600 });
 
-  const scoreWidth = drawScore(context, art, snapshot.totalScore, 195000, 88.8, 159.5);
+  const scoreWidth = drawScore(context, art, snapshot.totalScore, snapshot.maxScore ?? 195000, 88.8, 159.5);
   drawPercent(context, art, snapshot.trialRank, 112.8 + scoreWidth, 158);
   if (snapshot.totalStars !== undefined) {
     const x = snapshot.totalStars > 9 ? 665 : 676.9;
@@ -108,7 +108,7 @@ function drawRoom(context: Context, art: Art, room: ZzzDeadlyRoom, y: number, ra
   label(context, title, left, y + (hard ? 66 : 55.5), 28.8, { color: "#d9d7da", maxWidth: titleWidth });
   if (hard) drawPercent(context, art, rank, left + 12 + Math.min(titleWidth, context.measureText(title).width), y + 66);
   const offset = hard ? 21 : 0;
-  const scoreWidth = drawScore(context, art, room.score, 65000, left, y + offset + 106.65);
+  const scoreWidth = drawScore(context, art, room.score, room.maxScore ?? 65000, left, y + offset + 106.65);
   const stars = room.stars ?? 0;
   for (let index = 0; index < (room.availableStars ?? stars); index++) {
     star(context, art, left + scoreWidth + 6 + index * 24.9, y + offset + 106.65, index >= stars ? "blank" : hard ? "hard" : "lit");

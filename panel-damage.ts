@@ -7,7 +7,7 @@ import { Calculator, type damage } from "./damage-engine/Calculator.ts";
 import type { BuffRule } from "./damage-engine/rule-types.ts";
 import { characterRules, setRules, weaponRules } from "./damage-engine/rules.ts";
 import type { DamageAvatar, DamageData } from "./damage-engine/types.ts";
-import { buildZzzPanelDetail, panelInteger, panelObject } from "./panel-detail.ts";
+import { buildZzzPanelDetail, panelInteger, panelObject, panelSkillLevel } from "./panel-detail.ts";
 import { buildZzzPanelWeights } from "./panel-score.ts";
 import { readPanelJson } from "./panel-storage.ts";
 
@@ -141,10 +141,8 @@ function adapt(avatar: ZzzPanelAvatar, gear: { suits: Json; weapons: Json }): Da
     throw new ZzzDamageUnavailable("当前没有该角色配置的原版伤害计算规则。");
   }
   const { initial, base } = properties(avatar);
-  const rawSkills = Array.isArray(avatar.skills) ? avatar.skills.map(panelObject) : [];
   const skills = skillTypes.flatMap(type => {
-    const row = rawSkills.find(skill => skill.skill_type === type);
-    const level = panelInteger(row?.level, 1, type === 5 ? 7 : 16);
+    const level = panelSkillLevel(avatar.skills, type, 1, type === 5 ? 7 : 16);
     return level === undefined ? [] : [{ skill_type: type, level }];
   });
   if (skills.length !== skillTypes.length) throw new ZzzDamageUnavailable("角色面板的技能等级不完整，请先刷新面板。");

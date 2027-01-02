@@ -57,6 +57,20 @@ export interface SkillSection {
   readonly tables: readonly SkillTable[];
 }
 
+export function zzzSkillMarkup(text: string, level: number) {
+  const terms: Readonly<Record<string, string>> = { "1000057": "愿火", "1000058": "链齿", "1000059": "旗令", "1000060": "愿核", "1000061": "烬痕", "1000062": "烬灭", "1000063": "极昼", "1000064": "众愿一心", "1000065": "整备", "3000015": "锐暴伤害", "3000038": "残痕", "3000039": "毁伤" };
+  return text.replace(/<Term:(\d+)>(.*?)<\/Term>/gu, (original, id: string, label: string) => label || terms[id] || original)
+    .replace(/<IconMap:Icon_SpecialReady_\w+>/gu, "<IconMap:Icon_SpecialReady>")
+    .replace(/<IconMap:Icon_Ult_\w+>/gu, "<IconMap:Icon_UltimateReady>")
+    .replace(/\{LAYOUT_CONSOLECONTROLLER#[^}]*\}\{LAYOUT_FALLBACK#([^}]*)\}/gu, "$1")
+    .replace(/\{CAL:([^,]+),(\d+),(\d+)\}/gu, (original, expression: string, scale: string, precision: string) => {
+      const formula = expression.replace(/AvatarSkillLevel\(\d+\)/gu, String(level));
+      if (!/^-?[\d.]+(?:[+*][\d.]+)*$/u.test(formula) || Number(precision) > 10) return original;
+      const value = formula.split("+").reduce((sum, term) => sum + term.split("*").reduce((n, v) => n * Number(v), 1), 0) * Number(scale);
+      return Number.isFinite(value) ? String(Number(value.toFixed(Number(precision)))) : original;
+    });
+}
+
 export function zzzSkillText(value: unknown) {
   if (typeof value !== "string") return "";
   return value.replace(/<IconMap:Icon_(\w+)>/gu, (_, key: string) => `〔${Object.hasOwn(buttonNames, key) ? buttonNames[key] : key}〕`)
@@ -72,24 +86,34 @@ function sourceNumber(row: Record<string, unknown>, key: string, alternate: stri
 function skillRate(parameter: Record<string, unknown>, level: number): SkillRate | undefined {
   const label = zzzSkillText(parameter.name);
   if (!label) return;
-  // The old Nanoka card uses only the first ordered hit record per named parameter.
-  const first = Object.values(panelObject(parameter.param))[0];
+  const parameters = panelObject(parameter.param);
+  const first = Object.values(parameters)[0];
   if (first === undefined) {
-    const value = zzzSkillText(parameter.desc);
+    const value = zzzSkillText(typeof parameter.desc === "string" ? zzzSkillMarkup(parameter.desc, level) : parameter.desc);
     if (value) return { label, value };
     return;
   }
+  const formula = typeof parameter.desc === "string" ? parameter.desc.replace(/\{Skill:(\d+),\s*Prop:\d+\}/gu, "@$1").replace(/[{}\s]/gu, "") : "";
+  const parsed = formula.split("+").map(part => {
+    const match = /^@(\d+)((?:[*/]\d+(?:\.\d+)?)*)$/u.exec(part);
+    if (!match || parameters[match[1]!] === undefined) return;
+    let factor = 1;
+    for (const [, op, value] of match[2]!.matchAll(/([*/])(\d+(?:\.\d+)?)/gu)) factor = op === "*" ? factor * Number(value) : factor / Number(value);
+    return Number.isFinite(factor) ? { data: panelObject(parameters[match[1]!]), factor } : undefined;
+  });
+  const terms = parsed.length && parsed.every(term => term !== undefined) ? parsed : [{ data: panelObject(first), factor: 1 }];
   const data = panelObject(first);
+  const total = (key: string, alternate: string) => terms.reduce((sum, term) => sum + sourceNumber(term.data, key, alternate) * term.factor, 0);
   function atLevel(key: string, alternate: string) {
-    return sourceNumber(data, key, alternate) + sourceNumber(data, key + "_growth", alternate + "Growth") * (level - 1);
+    return total(key, alternate) + total(key + "_growth", alternate + "Growth") * (level - 1);
   }
-  const main = sourceNumber(data, "main", "Main") + sourceNumber(data, "growth", "Growth") * (level - 1);
+  const main = total("main", "Main") + total("growth", "Growth") * (level - 1);
   const details = [
     main / 100,
     atLevel("stun_ratio", "StunRatio") / 100,
     atLevel("sp_recovery", "SpRecovery") / 10_000,
     atLevel("fever_recovery", "FeverRecovery") / 10_000,
-    sourceNumber(data, "attribute_infliction", "AttributeInfliction") / 100,
+    total("attribute_infliction", "AttributeInfliction") / 100,
     0,
   ];
   const format = data.format ?? data.Format;
@@ -114,7 +138,8 @@ export function buildZzzSkills(raw: unknown, levels: readonly number[]): SkillSe
       if (!core || !Array.isArray(core.name) || !Array.isArray(core.desc) || core.name.length !== core.desc.length) return;
       for (const [position, rawName] of core.name.entries()) {
         const name = zzzSkillText(rawName);
-        const markup = core.desc[position];
+        const rawMarkup = core.desc[position];
+        const markup = typeof rawMarkup === "string" ? zzzSkillMarkup(rawMarkup, level) : rawMarkup;
         if (!name || typeof markup !== "string" || !zzzSkillText(markup)) return;
         descriptions.push({ name, markup });
       }
@@ -130,7 +155,7 @@ export function buildZzzSkills(raw: unknown, levels: readonly number[]): SkillSe
           if (rates.some(rate => rate === undefined)) return;
           tables.push({ name, rates: rates.filter(rate => rate !== undefined) });
         } else {
-          if (typeof entry.desc === "string" && zzzSkillText(entry.desc)) descriptions.push({ name, markup: entry.desc });
+          if (typeof entry.desc === "string" && zzzSkillText(entry.desc)) descriptions.push({ name, markup: zzzSkillMarkup(entry.desc, level) });
         }
       }
     }

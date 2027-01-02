@@ -13,7 +13,7 @@ import { zzzMonthlyDate } from "./monthly-model.ts";
 import { zzzCommandProfileSuffix } from "./profile-command.ts";
 import { ownBusinessOperationSession, type OwnOperationContext } from "../../lib/own-operation-session.ts";
 
-export const zzzMonthlyCommand = /^#绝区零(?:monthly|菲林|邦布券|收入|月报)(?:(统计)|(?:(\d{4})年)?(?:(\d{1,2}|上)月)?)\s*([1-9]\d{0,2})?(?:\s*页\s*([1-9]\d{0,5}))?$/iu;
+export const zzzMonthlyCommand = /^#绝区零(?:monthly|菲林|邦布券|收入|月报)(?:(统计)|(?:(\d{2}|\d{4})(?:年|-)(?=\d{1,2}(?:月|\s|页|$)|上月))?(?:(\d{1,2}|上)(?:月|(?<=-\d{1,2})(?=\s|页|$)))?)\s*([1-9]\d{0,2})?(?:\s*页\s*([1-9]\d{0,5}))?$/iu;
 
 type MonthlyRead = Pick<Awaited<ReturnType<ReturnType<typeof createProfileHoyoClient>["fetchZzzMonthly"]>>,
   "months" | "selectedMonth" | "hasEnvelope">;

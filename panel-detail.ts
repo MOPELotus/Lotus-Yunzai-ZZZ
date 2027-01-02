@@ -13,6 +13,14 @@ export function panelInteger(value: unknown, minimum: number, maximum: number) {
   if (typeof parsed === "number" && Number.isSafeInteger(parsed) && parsed >= minimum && parsed <= maximum) return parsed;
 }
 
+export function panelSkillLevel(skills: unknown, type: number, minimum = 0, maximum = 30) {
+  const rows = Array.isArray(skills) ? skills.slice(0, 16).map(panelObject) : [];
+  const typed = rows.some(row => row.skill_type != null);
+  const row = typed ? rows.find(row => panelInteger(row.skill_type, 0, 20) === type)
+    : rows[[0, 1, 2, 3, 5, 6].indexOf(type)];
+  return panelInteger(row?.level, minimum, maximum);
+}
+
 function panelName(value: unknown) {
   if (typeof value === "string" && value.isWellFormed() && value.length <= 120 && !/[\p{Cc}\p{Cf}]/u.test(value)) {
     return value.trim() || undefined;
@@ -89,10 +97,7 @@ export function buildZzzPanelDetail(avatar: ZzzPanelAvatar) {
         base: statValue(row.base), added: statValue(row.add) }];
     });
 
-  const knownSkills = Array.isArray(avatar.skills) ? avatar.skills.slice(0, 16).map(panelObject) : [];
-  const skills = skillTypes.map(type => panelInteger(
-    knownSkills.find(skill => panelInteger(skill.skill_type, 0, 20) === type)?.level, 0, 30,
-  ));
+  const skills = skillTypes.map(type => panelSkillLevel(avatar.skills, type));
   const rawWeapon = equipment(avatar.weapon);
   const weapon = rawWeapon && { ...rawWeapon, star: panelInteger(panelObject(avatar.weapon).star, 0, 5) };
 
